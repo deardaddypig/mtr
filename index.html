@@ -3,8 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>港鐵模擬器：荃灣線 GO! </title>
-
+    <title>港鐵模擬器：荃灣線 — 電車GO! 街機強化版</title>
   <!-- 社群分享預覽縮圖 (WhatsApp / Line / Discord / FB) 與手機桌面圖示 -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="港鐵模擬器：荃灣線 GO!" />
@@ -17,14 +16,6 @@
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="675" />
   <meta property="og:image:alt" content="港鐵模擬器：荃灣線 GO! 遊戲封面" />
-
-  <!-- Twitter Card 大圖模式（讓 WhatsApp 電腦版 / Telegram / Discord 顯示滿版橫向大圖） -->
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="港鐵模擬器：荃灣線 GO!" />
-  <meta name="twitter:description" content="真實世界座標推進軌道，免安裝打開網頁即玩！" />
-  <meta name="twitter:image" content="https://deardaddypig.github.io/mtr/cover.jpg" />
-
-
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <style>
@@ -323,7 +314,7 @@
                     </div>
                     <div class="led-strip rounded h-4 sm:h-5 flex items-center px-1.5 mt-0.5">
                         <div id="led-marquee" class="led-text text-[10px] sm:text-[11px]">
-                            歡迎乘搭港鐵荃灣線 • Welcome aboard the MTR Tsuen Wan Line.
+                            歡迎乘搭港鐵荃灣線 • 請緊握扶手 • Welcome aboard the MTR Tsuen Wan Line.
                         </div>
                     </div>
                 </div>
@@ -545,7 +536,7 @@
 
                     <button id="btn-horn" class="col-span-1 sm:col-span-2 mtr-lit-btn rounded-xl bg-gradient-to-b from-sky-500 to-blue-700 text-white font-black py-1.5 sm:py-2.5 px-1.5 border-2 border-sky-300 flex flex-col items-center justify-center">
                         <span class="text-xs sm:text-sm leading-tight">📯 列車響號</span>
-                        <span class="text-[9px] sm:text-[10px] text-sky-100 font-semibold">氣笛 (H)</span>
+                        <span class="text-[9px] sm:text-[10px] text-sky-100 font-semibold">雙音氣笛 (H)</span>
                     </button>
                 </div>
             </div>
@@ -601,9 +592,9 @@
                         <span class="px-2 py-0.5 rounded bg-cyan-400 text-slate-950 font-black text-[11px] tracking-wider">TRUE-3D CORRIDOR</span>
                     </div>
                     <h1 class="text-xl sm:text-2xl font-black text-white tracking-wide mt-1">
-                        港鐵模擬器：<span class="text-amber-300">荃灣線 GO!</span>
+                        港鐵模擬器：<span class="text-amber-300">電車GO!</span> 街機強化版
                     </h1>
-                    <p class="text-[11px] text-cyan-200/80">真實世界座標推進軌道 • 更多遊戲前往 www.relaxshing.com</p>
+                    <p class="text-[11px] text-cyan-200/80">真實世界座標推進軌道 • 無縫連貫葵涌高架公屋工廈街景 • 護土牆出洞口</p>
                 </div>
                 <div class="w-12 h-12 rounded-2xl bg-[#E2231A] border-2 border-white flex flex-col items-center justify-center font-black text-white leading-none shadow-lg shrink-0">
                     <span class="text-xs">TWL</span>
@@ -650,6 +641,58 @@
                 </div>
             </div>
 
+            <!-- 5. 港鐵真實廣播 MP3 音效自動讀取與本機載入面板 -->
+            <div class="bg-slate-950/90 border border-violet-400/50 rounded-2xl p-3 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <div class="text-xs font-extrabold text-violet-300">5. 港鐵車廂廣播 MP3 音效 (支援同資料夾自動讀取)</div>
+                        <div class="text-[10px] text-slate-400">將 4 個 MP3 放於同資料夾即可自動載入；手機或預覽模式亦可按右鍵一鍵選檔</div>
+                    </div>
+                    <label class="px-2.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-black text-[11px] border border-violet-200 cursor-pointer shrink-0 shadow">
+                        📂 選取 MP3
+                        <input id="mp3-batch-input" type="file" accept="audio/*" multiple class="hidden">
+                    </label>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+                    <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-lg px-2 py-1">
+                        <span class="truncate text-slate-200 font-bold">🟢 請小心月台空隙.mp3</span>
+                        <div class="flex items-center gap-1 shrink-0 ml-1">
+                            <span id="pa-badge-mindGap" class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-800 text-slate-300">偵測中</span>
+                            <button data-pa-test="mindGap" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-[10px]">▶</button>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-lg px-2 py-1">
+                        <span class="truncate text-slate-200 font-bold">🔴 請勿靠近車門廣播.mp3</span>
+                        <div class="flex items-center gap-1 shrink-0 ml-1">
+                            <span id="pa-badge-standBack" class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-800 text-slate-300">偵測中</span>
+                            <button data-pa-test="standBack" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-[10px]">▶</button>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-lg px-2 py-1">
+                        <span class="truncate text-slate-200 font-bold">🤝 請緊握扶手.mp3</span>
+                        <div class="flex items-center gap-1 shrink-0 ml-1">
+                            <span id="pa-badge-handrail" class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-800 text-slate-300">偵測中</span>
+                            <button data-pa-test="handrail" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-[10px]">▶</button>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-lg px-2 py-1">
+                        <span class="truncate text-slate-200 font-bold">🏁 荃灣線尾站.mp3</span>
+                        <div class="flex items-center gap-1 shrink-0 ml-1">
+                            <span id="pa-badge-terminal" class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-800 text-slate-300">偵測中</span>
+                            <button data-pa-test="terminal" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-[10px]">▶</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-slate-950/90 border border-slate-700/90 rounded-2xl p-3 text-xs text-slate-300 space-y-1">
+                <div class="font-black text-amber-300">🎮 《電車でGO!》神業車長操作指南：</div>
+                <div>• <span class="text-cyan-300 font-bold">起步與車廂廣播</span>：拉下操縱桿至 <span class="font-mono text-emerald-300">P1~P4</span> 加速；隨時可按【🤝 請緊握扶手】播放車廂安全廣播。</div>
+                <div>• <span class="text-emerald-300 font-bold">開關門與尾站自動廣播</span>：按【開門】自動播「請小心月台空隙」、按【關門】自動播「請勿靠近車門」；前往荃灣或中環尾站剩餘 <span class="text-amber-300 font-bold">100m</span> 自動播「荃灣線尾站」廣播！</div>
+                <div>• <span class="text-amber-300 font-bold">月台 CCTV 小電視</span>：停定按【開門】左上角自動開啟月台 CCTV 觀看卡通乘客先落後上，關門前先按【嘟嘟嘟提示】再按【關門】！</div>
+            </div>
+        </div>
 
         <div class="p-4 bg-[#060F1E] border-t border-slate-800">
             <button id="btn-launch" class="mtr-lit-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#E2231A] via-rose-600 to-amber-500 text-white font-black text-base sm:text-lg tracking-widest border-2 border-white/80">
@@ -731,7 +774,7 @@
             <div class="bg-rose-950/50 border border-rose-500/40 rounded-2xl p-3 text-rose-100">
                 <div class="font-black text-rose-300 text-sm mb-1">⚠️ 列車車頭已越過月台 [T] 停車區上限 (±4.00m)！</div>
                 <p class="text-xs text-rose-200/90 leading-relaxed">
-                    根據行車安全規章，列車越過有效停車區後不得擅自倒車開門，本區間判定為 <span class="font-black text-white">FAIL (0 PTS)</span>。請選擇直接前往下一站繼續行程、重試本區間或返回主選單。
+                    根據港鐵行車安全規章，列車越過有效停車區後不得擅自倒車開門，本區間判定為 <span class="font-black text-white">FAIL (0 PTS)</span>。請選擇直接前往下一站繼續行程、重試本區間或返回主選單。
                 </p>
             </div>
 
@@ -4165,7 +4208,7 @@ class DenshaGameManager {
         for (let i = 0; i < list.length - 1; i++) {
             const s = list[i];
             const n = list[i + 1];
-            const tag = (n.id === 'TSW' || n.id === 'CEN') ? ' [🏁尾站]'
+            const tag = (n.id === 'TSW' || n.id === 'CEN') ? ' [🏁尾站100m自動廣播]'
                       : (s.id === 'MEF' && n.id === 'LAK') ? ' [★出洞+連貫葵涌高架]'
                       : ((s.id === 'ADM' && n.id === 'TST') || (s.id === 'TST' && n.id === 'ADM') ? ' [🌊維港過海80km/h]'
                       : (n.env === 'elevated' || n.env === 'open_air' ? ' [🏙️無縫露天街景]' : ''));
