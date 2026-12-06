@@ -2,13 +2,13 @@
 <html lang="zh-HK">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>港鐵模擬器：荃灣線 GO!  手機版</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>港鐵模擬器：荃灣線 GO! </title>
   <!-- 社群分享預覽縮圖 (WhatsApp / Line / Discord / FB) 與手機桌面圖示 -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="港鐵模擬器：荃灣線 GO!" />
   <meta property="og:title" content="港鐵模擬器：荃灣線 GO!" />
-  <meta property="og:description" content="真實世界座標推進軌道，免安裝打開網頁即玩！" />
+  <meta property="og:description" content="真實世界推進軌道，免安裝打開網頁即玩！" />
   <meta property="og:url" content="https://deardaddypig.github.io/mtr/" />
   <meta property="og:image" content="https://deardaddypig.github.io/mtr/cover.jpg" />
   <meta property="og:image:secure_url" content="https://deardaddypig.github.io/mtr/cover.jpg" />
@@ -35,6 +35,16 @@
             user-select: none;
             -webkit-user-select: none;
             touch-action: none;
+        }
+
+        html {
+            -webkit-text-size-adjust: 100%;
+            text-size-adjust: 100%;
+            overscroll-behavior: none;
+        }
+        /* 萬一畫面已被放大 (例如部分內置瀏覽器無視禁止縮放)：暫時允許雙指縮小 */
+        html.zoom-rescue, html.zoom-rescue * {
+            touch-action: auto !important;
         }
 
         html, body {
@@ -80,7 +90,7 @@
             font-weight: 700;
         }
 
-        /* 《電車でGO!》熱血大型街機印章彈出動畫 */
+        /* 熱血大型街機印章彈出動畫 */
         @keyframes stampPop {
             0% { opacity: 0; transform: translate(-50%, -50%) scale(2.35) rotate(-6deg); }
             20% { opacity: 1; transform: translate(-50%, -50%) scale(0.94) rotate(1.5deg); }
@@ -251,7 +261,7 @@
 <div id="game-root">
 
     <!-- =========================================================
-         3D WebGL 視口與《電車でGO!!》街機 HUD 疊層
+         3D WebGL 視口與街機 HUD 疊層
          ========================================================= -->
     <div id="viewport-wrap">
         <canvas id="three-canvas" class="block w-full h-full"></canvas>
@@ -289,7 +299,7 @@
             </g>
         </svg>
 
-        <!-- 頂部《電車でGO!!》街機資訊列 -->
+        <!-- 頂部街機資訊列 -->
         <div class="absolute top-1.5 left-1.5 right-1.5 z-20 flex flex-col gap-1 pointer-events-none">
             <div class="flex items-stretch justify-between gap-1.5">
 
@@ -301,7 +311,7 @@
                         <div id="sig-green" class="w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399] border border-white/60 transition-all"></div>
                     </div>
                     <div class="flex flex-col justify-between">
-                        <div id="sig-label" class="text-[10px] font-black text-emerald-400 tracking-wider leading-none">出発進行</div>
+                        <div id="sig-label" class="text-[10px] font-black text-emerald-400 tracking-wider leading-none">出發進行</div>
                         <div class="flex items-center gap-1 mt-1">
                             <span id="pax-mood-icon" class="text-xs leading-none">😊</span>
                             <span id="hud-comfort" class="font-mono text-[11px] font-black text-sky-300">100%</span>
@@ -321,13 +331,13 @@
                             <span id="hud-next-station" class="font-black text-xs sm:text-base text-white truncate">金鐘 Admiralty</span>
                         </div>
                         <div class="text-right shrink-0">
-                            <span class="text-[9px] text-slate-400 mr-0.5">殘り</span>
+                            <span class="text-[9px] text-slate-400 mr-0.5">殘餘</span>
                             <span id="hud-rem-top" class="font-mono text-xs sm:text-sm font-black text-amber-300">780m</span>
                         </div>
                     </div>
                     <div class="led-strip rounded h-4 sm:h-5 flex items-center px-1.5 mt-0.5">
                         <div id="led-marquee" class="led-text text-[10px] sm:text-[11px]">
-                            歡迎乘搭港鐵荃灣線 • 請緊握扶手 • Welcome aboard the MTR Tsuen Wan Line.
+                            歡迎乘搭港鐵荃灣線 • Welcome aboard the MTR Tsuen Wan Line.
                         </div>
                     </div>
                 </div>
@@ -447,7 +457,7 @@
                 <div id="boarding-fill" class="h-full bg-gradient-to-r from-emerald-500 via-teal-300 to-cyan-300 transition-all duration-75" style="width: 0%;"></div>
             </div>
             <div id="boarding-tip" class="text-[11px] text-amber-200 font-bold text-center mt-1">
-                關門前請先按黃色【嘟嘟嘟提示】可獲安全加分！
+                關門前請先按黃色【嘟嘟嘟提示】可獲加分！
             </div>
         </div>
 
@@ -455,7 +465,7 @@
         <div id="event-alert" class="hidden absolute top-[7.5rem] left-1/2 -translate-x-1/2 z-30 w-[90%] max-w-md pointer-events-none">
             <div class="event-alert-flash rounded-2xl border-4 border-white px-4 py-2 text-center shadow-[0_10px_30px_rgba(0,0,0,0.9)]">
                 <div id="event-alert-title" class="text-lg sm:text-2xl font-black text-white tracking-wider">⚠️ 乘客被幕門夾住!!</div>
-                <div id="event-alert-sub" class="text-xs sm:text-sm font-bold text-yellow-200">請立即按【🟢 開門 OPEN】釋放乘客</div>
+                <div id="event-alert-sub" class="text-xs sm:text-sm font-bold text-yellow-200">請立即按【🟢 開門 OPEN】</div>
             </div>
         </div>
 
@@ -463,7 +473,7 @@
         <div id="ddg-callout-stamp" class="hidden absolute left-1/2 top-1/2 z-30 pointer-events-none text-center">
             <div id="ddg-stamp-inner" class="arcade-skew px-6 py-2.5 rounded-2xl border-4 border-white shadow-[0_10px_35px_rgba(0,0,0,0.9)]">
                 <div id="ddg-stamp-main" class="arcade-unskew text-2xl sm:text-4xl font-black tracking-wider text-white drop-shadow-[0_3px_4px_rgba(0,0,0,0.95)]">
-                    出發!!
+                    出發進行!!
                 </div>
                 <div id="ddg-stamp-sub" class="arcade-unskew text-xs sm:text-sm font-extrabold text-amber-200 tracking-widest mt-0.5">
                     ALL CLEAR • DEPARTURE!
@@ -536,27 +546,27 @@
                 <div class="grid grid-cols-2 sm:grid-cols-6 gap-1.5 sm:gap-2 my-auto">
                     <button id="btn-door-open" disabled class="col-span-1 sm:col-span-3 mtr-lit-btn rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-700 text-slate-950 font-black py-1.5 sm:py-2.5 px-2 border-2 border-emerald-200 flex flex-col items-center justify-center">
                         <span class="text-xs sm:text-sm leading-tight">🟢 開門 OPEN</span>
-                        <span class="text-[9px] sm:text-[10px] opacity-85 font-bold">小心月台空隙 (O)</span>
+                        <span class="text-[9px] sm:text-[10px] opacity-85 font-bold">(O)</span>
                     </button>
 
                     <button id="btn-door-close" disabled class="col-span-1 sm:col-span-3 mtr-lit-btn rounded-xl bg-gradient-to-b from-rose-500 to-rose-800 text-white font-black py-1.5 sm:py-2.5 px-2 border-2 border-rose-300 flex flex-col items-center justify-center">
                         <span class="text-xs sm:text-sm leading-tight">🔴 關門 CLOSE</span>
-                        <span class="text-[9px] sm:text-[10px] text-rose-100 font-semibold">請勿靠近車門 (C)</span>
+                        <span class="text-[9px] sm:text-[10px] text-rose-100 font-semibold">(C)</span>
                     </button>
 
                     <button id="btn-chime" class="col-span-1 sm:col-span-2 mtr-lit-btn rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 font-black py-1.5 sm:py-2.5 px-1.5 border-2 border-yellow-100 flex flex-col items-center justify-center">
-                        <span class="text-xs sm:text-sm leading-tight">🔊 嘟嘟嘟提示</span>
-                        <span class="text-[9px] sm:text-[10px] opacity-85 font-bold">關門警示音 (B)</span>
+                        <span class="text-xs sm:text-sm leading-tight">🔊 嘟嘟提示</span>
+                        <span class="text-[9px] sm:text-[10px] opacity-85 font-bold">(B)</span>
                     </button>
 
                     <button id="btn-handrail" class="col-span-2 sm:col-span-2 order-last sm:order-none mtr-lit-btn rounded-xl bg-gradient-to-b from-violet-400 to-purple-700 text-white font-black py-1.5 sm:py-2.5 px-2 border-2 border-violet-200 flex flex-col items-center justify-center">
                         <span class="text-xs sm:text-sm leading-tight">🤝 請緊握扶手</span>
-                        <span class="text-[9px] sm:text-[10px] text-violet-100 font-semibold">車廂安全廣播 (G)</span>
+                        <span class="text-[9px] sm:text-[10px] text-violet-100 font-semibold">(G)</span>
                     </button>
 
                     <button id="btn-headlight" class="col-span-1 sm:col-span-2 mtr-lit-btn rounded-xl bg-gradient-to-b from-sky-500 to-blue-700 text-white font-black py-1.5 sm:py-2.5 px-1.5 border-2 border-sky-300 flex flex-col items-center justify-center">
                         <span id="btn-headlight-title" class="text-xs sm:text-sm leading-tight">💡 車頭燈</span>
-                        <span id="btn-headlight-sub" class="text-[9px] sm:text-[10px] text-sky-100 font-semibold">左右雙燈 OFF (H)</span>
+                        <span id="btn-headlight-sub" class="text-[9px] sm:text-[10px] text-sky-100 font-semibold">ON/OFF (H)</span>
                     </button>
                 </div>
             </div>
@@ -600,7 +610,7 @@
 </div>
 
 <!-- =========================================================
-     《電車でGO!!》x 港鐵荃灣線 街機標題與起點設定選單
+     港鐵荃灣線 街機標題與起點設定選單
      ========================================================= -->
 <div id="title-modal" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-3">
     <div class="w-full max-w-lg bg-[#0A182D] border-2 border-cyan-400/60 rounded-3xl shadow-[0_0_50px_rgba(0,0,0,0.95)] overflow-hidden flex flex-col max-h-[93vh]">
@@ -609,12 +619,12 @@
                 <div>
                     <div class="flex items-center gap-1.5">
                         <span class="px-2 py-0.5 rounded bg-[#E2231A] text-white font-black text-[11px] tracking-wider">MTR 荃灣線</span>
-                        <span class="px-2 py-0.5 rounded bg-cyan-400 text-slate-950 font-black text-[11px] tracking-wider">RelaxShing.com</span>
+                        <span class="px-2 py-0.5 rounded bg-cyan-400 text-slate-950 font-black text-[11px] tracking-wider">www.RelaxShing.com</span>
                     </div>
                     <h1 class="text-xl sm:text-2xl font-black text-white tracking-wide mt-1">
                         港鐵模擬器：<span class="text-amber-300">荃灣線 GO!</span>
                     </h1>
-                    <p class="text-[11px] text-cyan-200/80">真實世界座標推進軌道 • 由 輕鬆誠全力支援</p>
+                    <p class="text-[11px] text-cyan-200/80">地鐵列車你渣旗 • 由 輕鬆誠全力支援</p>
                 </div>
                 <div class="w-12 h-12 rounded-2xl bg-[#E2231A] border-2 border-white flex flex-col items-center justify-center font-black text-white leading-none shadow-lg shrink-0">
                     <span class="text-xs">TWL</span>
@@ -639,29 +649,29 @@
             </div>
 
             <div class="bg-slate-950/90 border border-emerald-400/40 rounded-2xl p-3 text-xs text-slate-300">
-                <span class="font-black text-emerald-300">🚉 起點：</span>由所選方向的<span class="font-bold text-white">總站月台</span>開始 — 待乘客上車完畢後，按【🔴 關門】即可出發！
+                <span class="font-black text-emerald-300">🚉 起點：</span>由所選方向的<span class="font-bold text-white">總站月台</span>開始 — 待乘客上車完畢後，【🔴 關門】即可出發！
             </div>
 
             <div class="bg-slate-950/90 border border-slate-700/90 rounded-2xl p-3 text-xs text-slate-300 space-y-1">
-                <div class="font-black text-amber-300">🎮 《荃灣線 GO!》神業車長操作指南：</div>
-                <div>• <span class="text-cyan-300 font-bold">起步</span>：拉下操縱桿至 <span class="font-mono text-emerald-300">P1~P4</span> 加速</div>
-                <div>• <span class="text-cyan-300 font-bold">起步</span>：拉下上操縱桿至 <span class="font-mono text-emerald-300">B1~B4</span> 減速</div>
-                <div>• <span class="text-yellow-300 font-bold">車頭燈</span>：進入隧道可開啟車頭燈照亮前方 (加分)</div>
+                <div class="font-black text-amber-300">🎮 《荃灣線 GO!》車長操作指南：</div>
+                <div>• <span class="text-cyan-300 font-bold">起步</span>：下拉操縱桿至 <span class="font-mono text-emerald-300">P1~P4</span> 加速</div>
+                <div>• <span class="text-cyan-300 font-bold">到站</span>：上拉操縱桿至 <span class="font-mono text-emerald-300">B1~B4</span> 減速</div>
+                <div>• <span class="text-yellow-300 font-bold">車頭燈</span>：進入地底隧道後可開啟左右雙車頭燈照亮前方軌道可加分</div>
                 <div>• <span class="text-rose-300 font-bold">小心夾人</span>：繁忙時間人流極多，上落客需時</div>
-                <div>• <span class="text-amber-300 font-bold">月台電視</span>：CCTV 自動開啟觀看乘客上落，關門前按【嘟嘟嘟提示】(加分)</div>
+                <div>• <span class="text-amber-300 font-bold">CCTV</span>：自動開啟觀看乘客上落，關門前按【嘟嘟提示】加分</div>
             </div>
         </div>
 
         <div class="p-4 bg-[#060F1E] border-t border-slate-800">
             <button id="btn-launch" class="mtr-lit-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#E2231A] via-rose-600 to-amber-500 text-white font-black text-base sm:text-lg tracking-widest border-2 border-white/80">
-                開始駕駛 START!
+               開始駕駛 START!!
             </button>
         </div>
     </div>
 </div>
 
 <!-- =========================================================
-     單站運轉評價結算視窗
+     《電車でGO!!》單站運轉評價結算視窗
      ========================================================= -->
 <div id="result-modal" class="hidden fixed inset-0 z-50 bg-slate-950/25 flex items-end sm:items-center justify-center p-3 pb-5">
     <div class="w-full max-w-md bg-[#0A182D] border-2 border-cyan-400/70 rounded-3xl shadow-[0_0_45px_rgba(0,240,255,0.28)] overflow-hidden">
@@ -696,7 +706,7 @@
 
             <div class="flex items-center justify-between bg-slate-950/90 px-3.5 py-2.5 rounded-xl border border-slate-800">
                 <span class="text-slate-300 font-bold">安全獎懲 / 加分</span>
-                <span id="res-bonus-val" class="font-mono font-bold text-amber-300 text-right">嘟嘟嘟確認 +100</span>
+                <span id="res-bonus-val" class="font-mono font-bold text-amber-300 text-right">嘟嘟確認 +100</span>
             </div>
 
             <div class="flex items-center justify-between bg-gradient-to-r from-slate-900 to-slate-950 px-4 py-3 rounded-2xl border border-amber-400/50">
@@ -707,7 +717,7 @@
 
         <div class="p-4 bg-[#060E1C] border-t border-slate-800">
             <button id="btn-next-leg" class="mtr-lit-btn w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-500 text-slate-950 font-black text-sm sm:text-base tracking-wider border-2 border-white">
-                次站：尖沙咀 出発進行!! ➔
+                次站：尖沙咀 出發進行!! ➔
             </button>
         </div>
     </div>
@@ -732,7 +742,7 @@
             <div class="bg-rose-950/50 border border-rose-500/40 rounded-2xl p-3 text-rose-100">
                 <div class="font-black text-rose-300 text-sm mb-1">⚠️ 列車車頭已越過月台 [T] 停車區上限 (±4.00m)！</div>
                 <p class="text-xs text-rose-200/90 leading-relaxed">
-                    根據行車安全規章，列車越過有效停車區後不得擅自倒車開門，本區間判定為 <span class="font-black text-white">FAIL (0 PTS)</span>。請選擇直接前往下一站繼續行程、重試本區間或返回主選單。
+                    根據港鐵行車安全規章，列車越過有效停車區後不得擅自倒車開門，本區間判定為 <span class="font-black text-white">FAIL (0 PTS)</span>。請選擇直接前往下一站繼續行程、重試本區間或返回主選單。
                 </p>
             </div>
 
@@ -1509,7 +1519,7 @@ class SynthAudioEngine {
         this.playBeepTone(622, 0.48, 'sine', 0.11, 0.28);
     }
 
-    /* 《電車でGO!》街機熱血和弦音效 */
+    /* 街機熱血和弦音效 */
     playArcadeFanfare(kind = 'start') {
         if (kind === 'perfect') {
             [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
@@ -2327,7 +2337,7 @@ class PlatformCCTVPipRenderer {
             this.stateEl.textContent = 'LOCKED ✅';
             this.stateEl.className = 'px-1.5 py-0.2 rounded bg-cyan-500/25 border border-cyan-300 text-cyan-200 font-black shrink-0';
         } else if (chimeFlashing) {
-            this.stateEl.textContent = 'CHIME 嘟嘟嘟';
+            this.stateEl.textContent = 'BELL 嘟嘟嘟';
             this.stateEl.className = 'px-1.5 py-0.2 rounded bg-amber-500/30 border border-amber-300 text-amber-200 font-black shrink-0 animate-pulse';
         } else if (this.closingSeq) {
             this.stateEl.textContent = 'CLOSING...';
@@ -4144,7 +4154,7 @@ class World3DEngine {
 }
 
 /* ============================================================================
-   6. 《電車でGO!》列車物理、自動過走退回修正、街機 HUD 與流程管理
+   6. 列車物理、自動過走退回修正、街機 HUD 與流程管理
    ============================================================================ */
 class DenshaGameManager {
     constructor() {
@@ -4437,7 +4447,7 @@ class DenshaGameManager {
             btn.textContent = '🎥 駕駛室視角';
         } else {
             this.el.windshield.classList.add('opacity-0');
-            btn.textContent = '🎥 全螢幕街機';
+            btn.textContent = '🎥 全螢幕';
         }
     }
 
@@ -4576,7 +4586,7 @@ class DenshaGameManager {
         this.el.boardingTitle.innerHTML = ev.rush
             ? `<span class="w-2 h-2 rounded-full bg-rose-400 animate-ping"></span> 🔥 繁忙時間 • 月台人流極多 • 乘客上車中`
             : `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> 起點站車門已開 • 乘客上車中`;
-        this.el.boardingTip.textContent = '待乘客全部上車後，先按【🔊 嘟嘟嘟提示】再按【🔴 關門 CLOSE】出發！';
+        this.el.boardingTip.textContent = '待乘客全部上車後，先按【🔊 嘟嘟提示】再按【🔴 關門 CLOSE】出發！';
         this.el.ledMarquee.textContent = `${st.zh}站 • 請小心月台空隙 • 乘客上車中 • Please mind the gap.`;
 
         if (ev.rush) {
@@ -4597,7 +4607,7 @@ class DenshaGameManager {
         this.boardingRatio = 0;
         this.audio.playArcadeFanfare('start');
         this.updateMarquee('depart');
-        this.showCalloutStamp('出発進行!!', `NEXT STOP: ${this.toStation.zh} ${this.toStation.en.toUpperCase()}`, 'from-emerald-500 to-cyan-600');
+        this.showCalloutStamp('出發進行!!', `NEXT STOP: ${this.toStation.zh} ${this.toStation.en.toUpperCase()}`, 'from-emerald-500 to-cyan-600');
         this.refreshDoorUI();
     }
 
@@ -4718,7 +4728,7 @@ class DenshaGameManager {
         this.setupLeg(false);
         this.running = true;
         this.audio.playArcadeFanfare('start');
-        this.showCalloutStamp('出発進行!!', `NEXT STOP: ${this.toStation.zh} ${this.toStation.en.toUpperCase()}`, 'from-emerald-500 to-cyan-600');
+        this.showCalloutStamp('出發進行!!', `NEXT STOP: ${this.toStation.zh} ${this.toStation.en.toUpperCase()}`, 'from-emerald-500 to-cyan-600');
     }
 
     showFinalCertificationModal() {
@@ -4977,7 +4987,7 @@ class DenshaGameManager {
             this.showEventAlert('🔥 繁忙時間！月台人流極多', '上落客需時，關門前請確認無人衝門');
             setTimeout(() => { if (!this.doorTrap.active) this.hideEventAlert(); }, 3200);
         }
-        this.el.boardingTip.textContent = '請觀看左上 CCTV 小電視，關門前先按【🔊 嘟嘟嘟提示】獲 +100 安全獎分！';
+        this.el.boardingTip.textContent = '請觀看左上 CCTV，關門前先按【🔊 嘟嘟提示】獲 +100 安全獎分！';
 
         this.refreshDoorUI();
     }
@@ -5283,7 +5293,7 @@ class DenshaGameManager {
                     this.penalties.atcEB++;
                     this.comfort = Math.max(25, this.comfort - 10);
                     this.setNotch(9);
-                    this.showCalloutStamp('ATC 非常制動!!', 'OVERSPEED EMERGENCY BRAKE!', 'from-rose-600 to-red-900');
+                    this.showCalloutStamp('限速保護!!', 'OVERSPEED EMERGENCY BRAKE!', 'from-rose-600 to-red-900');
                 }
                 if (this.atcForcedEB) {
                     effNotch = NOTCH_TABLE[9];
@@ -5366,7 +5376,7 @@ class DenshaGameManager {
                     this.honkedPassingBonus = true;
                     this.totalScore += 50;
                     this.el.hudScore.textContent = this.totalScore.toLocaleString();
-                    this.toast('💡 會車亮燈示意 BONUS! +50 PTS', 'ok');
+                    this.toast('💡 車亮燈示意 BONUS! +50 PTS', 'ok');
                 }
             }
             if (this.oncomingActive) {
@@ -5387,7 +5397,7 @@ class DenshaGameManager {
                 if (this.boardingRatio >= 1) {
                     this.boardingDone = true;
                     this.el.boardingTitle.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-300"></span> 乘客上下完畢 • 請確認關門`;
-                    this.el.boardingTip.textContent = '現在請按【🔊 嘟嘟嘟提示】再按【🔴 關門 CLOSE】！';
+                    this.el.boardingTip.textContent = '現在請按【🔊 嘟嘟提示】再按【🔴 關門 CLOSE】！';
                     this.refreshDoorUI();
                 }
             }
@@ -5454,12 +5464,12 @@ class DenshaGameManager {
             this.el.sigRed.className = 'w-3 h-3 rounded-full bg-rose-950 border border-rose-900';
             this.el.sigYel.className = 'w-3 h-3 rounded-full bg-amber-950 border border-amber-900';
             this.el.sigGrn.className = 'w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399] border border-white/70';
-            this.el.sigLabel.textContent = '出発進行';
+            this.el.sigLabel.textContent = '出發進行';
             this.el.sigLabel.className = 'text-[10px] font-black text-emerald-400 tracking-wider leading-none';
         }
 
         if (this.routeGraph.isChunkHarbour(this.trainS)) {
-            this.el.envPill.textContent = '🌊 維港過海隧道 (ATC 80)';
+            this.el.envPill.textContent = '🌊 維港過海隧道 (車速 80)';
         } else if (this.routeGraph.isPointOpenAir(this.trainS)) {
             this.el.envPill.textContent = this.routeGraph.isChunkKwaiFongCanopy(this.trainS)
                 ? '🌿 葵芳隔音高架走廊'
@@ -5486,7 +5496,7 @@ class DenshaGameManager {
         this.el.speedDigits.textContent = spd.toFixed(1);
         this.el.atcPill.textContent = `ATC ${lim}`;
         this.el.speedoCard.classList.toggle('overspeed-ring', this.overspeed || this.atcForcedEB);
-        this.el.atcStateTag.textContent = this.atcForcedEB ? '🚨 ATC 緊軔介入' : (this.overspeed ? '⚠️ 超速警告!' : 'ATC 正常');
+        this.el.atcStateTag.textContent = this.atcForcedEB ? '🚨 限速介入' : (this.overspeed ? '⚠️ 超速警告!' : 'ATC 正常');
         this.el.atcStateTag.className = (this.overspeed || this.atcForcedEB)
             ? 'font-mono font-black text-rose-400 shrink-0 ml-1'
             : 'font-mono font-bold text-cyan-300 shrink-0 ml-1';
@@ -5541,6 +5551,79 @@ class DenshaGameManager {
 window.onload = function () {
     window.denshaMtrGame = new DenshaGameManager();
 };
+</script>
+
+<script>
+/* =====================================================================
+   防止手機畫面被意外放大 (雙擊放大 / 雙指放大 / 部分內置瀏覽器無視 user-scalable=no)
+   並提供「還原畫面大小」救援：若真的被放大，自動嘗試還原，並允許雙指縮小。
+   ===================================================================== */
+(function antiZoomGuard() {
+    const meta = document.querySelector('meta[name="viewport"]');
+    const STRICT = 'width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';
+    const LOOSE  = 'width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover';
+    const root = document.documentElement;
+    let rescue = false;
+
+    // 1. iOS Safari：禁止手勢縮放
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach((t) => {
+        document.addEventListener(t, (e) => { if (!rescue) e.preventDefault(); }, { passive: false });
+    });
+
+    // 2. 其他瀏覽器：禁止雙指縮放
+    document.addEventListener('touchmove', (e) => {
+        if (!rescue && e.touches && e.touches.length > 1 && e.cancelable) e.preventDefault();
+    }, { passive: false });
+
+    // 3. 禁止雙擊放大 (快速連點按鈕時，第二下手動補發點擊，操作不受影響)
+    let lastEnd = 0;
+    document.addEventListener('touchend', (e) => {
+        if (rescue) return;
+        const now = Date.now();
+        if (now - lastEnd < 320 && e.cancelable) {
+            e.preventDefault();
+            const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+            if (btn && !btn.disabled) btn.click();
+        }
+        lastEnd = now;
+    }, { passive: false });
+
+    // 4. 還原畫面大小按鈕 (只在被放大時出現)
+    const resetBtn = document.createElement('button');
+    resetBtn.textContent = '🔍 還原畫面大小';
+    resetBtn.style.cssText = 'display:none; position:fixed; top:calc(env(safe-area-inset-top, 0px) + 8px); left:50%; transform:translateX(-50%); z-index:99999; padding:8px 16px; border-radius:999px; border:2px solid #fff; background:#E2231A; color:#fff; font-weight:900; font-size:14px; box-shadow:0 4px 14px rgba(0,0,0,0.6);';
+    document.body.appendChild(resetBtn);
+
+    function forceReset() {
+        if (!meta) return;
+        meta.setAttribute('content', LOOSE);
+        setTimeout(() => {
+            meta.setAttribute('content', STRICT);
+            window.scrollTo(0, 0);
+        }, 120);
+    }
+    resetBtn.addEventListener('click', forceReset);
+
+    function check() {
+        const vv = window.visualViewport;
+        const zoomed = !!vv && vv.scale > 1.03;
+        if (zoomed && !rescue) {
+            rescue = true;
+            root.classList.add('zoom-rescue');
+            resetBtn.style.display = 'block';
+            forceReset();                          // 先自動嘗試還原
+        } else if (!zoomed && rescue) {
+            rescue = false;
+            root.classList.remove('zoom-rescue');
+            resetBtn.style.display = 'none';
+        }
+    }
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', check);
+        window.visualViewport.addEventListener('scroll', check);
+    }
+    window.addEventListener('orientationchange', () => setTimeout(() => { forceReset(); check(); }, 350));
+})();
 </script>
 </body>
 </html>
