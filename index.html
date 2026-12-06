@@ -293,6 +293,13 @@
             <line x1="946" y1="0" x2="976" y2="600" stroke="#2B4263" stroke-width="2.5"/>
             <polygon points="24,580 976,580 1000,600 0,600" fill="#07101D"/>
             <line x1="24" y1="580" x2="976" y2="580" stroke="#2B4466" stroke-width="2"/>
+        </svg>
+
+        <!-- 擋風玻璃雨點 / 水霧 / 閃電 (雨刷會把掃過的雨點清除) -->
+        <canvas id="rain-glass" style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:9;"></canvas>
+
+        <!-- 電動雨刷 (獨立圖層，全視野模式下也可見) -->
+        <svg id="cab-wiper-svg" class="absolute inset-0 w-full h-full pointer-events-none z-10" viewBox="0 0 1000 600" preserveAspectRatio="none">
             <g id="cab-wiper-arm" style="transform-origin: 480px 586px; transform: rotate(-52deg);">
                 <line x1="480" y1="586" x2="480" y2="215" stroke="#0F172A" stroke-width="6" stroke-linecap="round"/>
                 <line x1="474" y1="160" x2="486" y2="375" stroke="#1E293B" stroke-width="8" stroke-linecap="round"/>
@@ -367,7 +374,7 @@
                         🎥 駕駛室視角
                     </button>
                     <button id="btn-wiper" class="px-2 py-0.5 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-600 text-[11px] font-bold text-slate-300 shadow">
-                        🪥 雨刷
+                        🪥 雨刷 (R)
                     </button>
                     <span id="env-pill" class="px-2 py-0.5 rounded-lg bg-slate-950/80 border border-slate-700 text-[10px] font-bold text-slate-300">
                         🚇 地底隧道段
@@ -656,6 +663,7 @@
                 <div class="font-black text-amber-300">🎮 《荃灣線 GO!》車長操作指南：</div>
                 <div>• <span class="text-cyan-300 font-bold">起步</span>：下拉操縱桿至 <span class="font-mono text-emerald-300">P1~P4</span> 加速</div>
                 <div>• <span class="text-cyan-300 font-bold">到站</span>：上拉操縱桿至 <span class="font-mono text-emerald-300">B1~B4</span> 減速</div>
+                <div>• <span class="text-sky-300 font-bold">天氣 / 雨刷 (R)</span>：露天路段會隨機<span class="font-bold">下細雨</span>（不影響視線）或<span class="font-bold">大雨雷暴</span>（雨點打在前窗會令視線模糊，須按【🪥 雨刷】清潔），並有閃電雷聲。</div>
                 <div>• <span class="text-yellow-300 font-bold">車頭燈</span>：進入地底隧道後可開啟左右雙車頭燈照亮前方軌道可加分</div>
                 <div>• <span class="text-rose-300 font-bold">小心夾人</span>：繁忙時間人流極多，上落客需時</div>
                 <div>• <span class="text-amber-300 font-bold">CCTV</span>：自動開啟觀看乘客上落，關門前按【嘟嘟提示】加分</div>
@@ -1464,6 +1472,68 @@ class SynthAudioEngine {
         this.rollFilter.connect(this.rollGain);
         this.rollGain.connect(this.ctx.destination);
         noiseSrc.start();
+
+        // 雨聲：循環白噪音 + 帶通濾波
+        const rainLen = this.ctx.sampleRate * 2;
+        const rainBuf = this.ctx.createBuffer(1, rainLen, this.ctx.sampleRate);
+        const rd = rainBuf.getChannelData(0);
+        for (let i = 0; i < rainLen; i++) rd[i] = (Math.random() * 2 - 1) * 0.7;
+        this.rainSrc = this.ctx.createBufferSource();
+        this.rainSrc.buffer = rainBuf;
+        this.rainSrc.loop = true;
+        const rainBP = this.ctx.createBiquadFilter();
+        rainBP.type = 'bandpass';
+        rainBP.frequency.setValueAtTime(3400, now);
+        rainBP.Q.setValueAtTime(0.55, now);
+        this.rainGain = this.ctx.createGain();
+        this.rainGain.gain.setValueAtTime(0, now);
+        this.rainSrc.connect(rainBP);
+        rainBP.connect(this.rainGain);
+        this.rainGain.connect(this.ctx.destination);
+        this.rainSrc.start();
+    }
+
+    /* 雨聲音量 (0 ~ 0.1) */
+    setRainLevel(v) {
+        if (!this.ctx || !this.rainGain) return;
+        const target = this.muted ? 0 : Math.max(0, v);
+        this.rainGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.4);
+    }
+
+    /* 雷聲：先爆裂聲，再低沉隆隆聲 */
+    playThunder(strength = 1) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const ctx = this.ctx;
+        const now = ctx.currentTime;
+        const dur = 2.9;
+        const len = Math.floor(ctx.sampleRate * dur);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < len; i++) {
+            const w = Math.random() * 2 - 1;
+            last = (last + 0.02 * w) / 1.02;
+            d[i] = last * 3.6;
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(320, now);
+        lp.frequency.exponentialRampToValueAtTime(70, now + dur);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.55 * strength, now + 0.1);
+        g.gain.linearRampToValueAtTime(0.28 * strength, now + 0.9);
+        g.gain.linearRampToValueAtTime(0.4 * strength, now + 1.25);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        src.connect(lp);
+        lp.connect(g);
+        g.connect(ctx.destination);
+        src.start(now);
+        this.playAirWhoosh(0.14, 3600, 0.1 * strength);
     }
 
     toggleMute() {
@@ -1475,6 +1545,7 @@ class SynthAudioEngine {
             const now = this.ctx.currentTime;
             this.vvvfGain.gain.setTargetAtTime(0, now, 0.03);
             this.rollGain.gain.setTargetAtTime(0, now, 0.03);
+            if (this.rainGain) this.rainGain.gain.setTargetAtTime(0, now, 0.03);
         }
         return this.muted;
     }
@@ -2079,8 +2150,8 @@ class PlatformCCTVPipRenderer {
 
         const busy = station.busy || 1.1;
         const crowd = opts.crowd || 1;   // 繁忙時間人流倍數
-        const alightPerDoor = opts.boardOnly ? 0 : Math.max(2, Math.min(8, Math.round(2.4 * busy * crowd)));
-        const boardPerDoor  = Math.max(3, Math.min(9, Math.round(3.2 * busy * crowd)));
+        const alightPerDoor = opts.boardOnly ? 0 : Math.max(2, Math.min(10, Math.round(2.4 * busy * crowd)));
+        const boardPerDoor  = Math.max(3, Math.min(16, Math.round(3.2 * busy * crowd)));
         const boardBase = opts.boardOnly ? 0.05 : 0.28;
         const rankCount = Math.ceil(boardPerDoor / 2);
         const rankStep = Math.min(0.14, 0.5 / rankCount);
@@ -2120,8 +2191,16 @@ class PlatformCCTVPipRenderer {
             for (let j = 0; j < boardPerDoor; j++) {
                 const side = (j % 2 === 0) ? -1 : 1; // 左右兩列排隊
                 const rank = Math.floor(j / 2);
-                const queueX = d.cx + side * (25 + rank * 15);
-                const queueY = d.cy + 26 + (rank % 3) * 19;
+                // 人多時改為多行多列擠迫排隊 (加入輕微抖動令人群更自然)
+                const crowded = rankCount > 4;
+                const jx = crowded ? (((j * 37 + dIdx * 11) % 9) - 4) : 0;
+                const jy = crowded ? (((j * 53 + dIdx * 7) % 7) - 3) : 0;
+                const queueX = crowded
+                    ? d.cx + side * (22 + (rank % 4) * 13 + Math.floor(rank / 4) * 6) + jx
+                    : d.cx + side * (25 + rank * 15);
+                const queueY = (crowded
+                    ? d.cy + 24 + (rank % 3) * 17 + (Math.floor(rank / 3) % 2) * 8 + jy
+                    : d.cy + 26 + (rank % 3) * 19);
                 const isLateRunner = (j === boardPerDoor - 1 && dIdx === 1);
                 const startP = isLateRunner
                     ? 0.64
@@ -2979,6 +3058,205 @@ class PlatformCCTVPipRenderer {
 /* ============================================================================
    5. Three.js WebGL 世界鎖定 3D 鐵道與無縫香港街景引擎
    ============================================================================ */
+/* ============================================================================
+   擋風玻璃雨點特效：大雨時雨點打在前窗、形成水霧遮擋視線；雨刷掃過的扇形區域會被清潔。
+   同時負責閃電 (白閃 + 閃電紋路)。
+   ============================================================================ */
+class WindshieldRainFX {
+    constructor(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas ? canvas.getContext('2d') : null;
+        this.drops = [];
+        this.w = 0;
+        this.h = 0;
+        this.spawnAcc = 0;
+        this.haze = 0;
+        this.flash = 0;
+        this.bolt = null;
+        this.resize();
+        if (canvas && window.ResizeObserver) {
+            new ResizeObserver(() => this.resize()).observe(canvas);
+        }
+    }
+
+    resize() {
+        if (!this.canvas) return;
+        const r = this.canvas.getBoundingClientRect();
+        const w = Math.round(r.width), h = Math.round(r.height);
+        if (w > 1 && h > 1 && (w !== this.w || h !== this.h)) {
+            this.w = w; this.h = h;
+            this.canvas.width = w;
+            this.canvas.height = h;
+        }
+    }
+
+    clear() {
+        this.drops.length = 0;
+        this.haze = 0;
+        this.flash = 0;
+        this.bolt = null;
+        if (this.ctx && this.w) this.ctx.clearRect(0, 0, this.w, this.h);
+    }
+
+    triggerLightning() {
+        this.flash = 1;
+        if (!this.w) return;
+        const pts = [];
+        let x = this.w * (0.2 + Math.random() * 0.6);
+        let y = 0;
+        const endY = this.h * (0.35 + Math.random() * 0.25);
+        pts.push([x, y]);
+        while (y < endY) {
+            y += 14 + Math.random() * 26;
+            x += (Math.random() - 0.5) * 52;
+            pts.push([x, y]);
+        }
+        const branches = [];
+        for (let b = 0; b < 2; b++) {
+            const bi = 2 + Math.floor(Math.random() * Math.max(1, pts.length - 3));
+            const base = pts[Math.min(bi, pts.length - 1)];
+            const dir = Math.random() < 0.5 ? -1 : 1;
+            const seg = [[base[0], base[1]]];
+            let bx = base[0], by = base[1];
+            for (let k = 0; k < 3; k++) {
+                bx += dir * (10 + Math.random() * 22);
+                by += 10 + Math.random() * 18;
+                seg.push([bx, by]);
+            }
+            branches.push(seg);
+        }
+        this.bolt = { pts, branches };
+        setTimeout(() => { this.flash = Math.max(this.flash, 0.8); }, 140);
+    }
+
+    /* p: { storm, drizzle, rainBlend, speedMs, deg0, deg1 } — deg 為雨刷前後兩幀角度 */
+    update(dt, p) {
+        if (!this.ctx || !this.w) return;
+        const ctx = this.ctx;
+        const W = this.w, H = this.h;
+        const heavy = p.storm > 0.3;
+
+        // 1. 產生新雨點 (大雨密集且有大水珠，細雨極少且細小、不影響視線)
+        this.spawnAcc += p.rainBlend * (p.storm * 110 + p.drizzle * 2.5) * dt;
+        while (this.spawnAcc >= 1) {
+            this.spawnAcc -= 1;
+            if (this.drops.length >= 340) continue;
+            const big = Math.random() < 0.12 * p.storm;
+            this.drops.push({
+                x: Math.random() * W,
+                y: Math.random() * H * 0.95,
+                r: heavy ? (big ? 6 + Math.random() * 5 : 2 + Math.random() * 3.6) : 1 + Math.random() * 1.1,
+                vy: 0,
+                age: 0,
+                life: heavy ? 9 + Math.random() * 8 : 4 + Math.random() * 3,
+                slide: big || Math.random() < 0.06
+            });
+        }
+
+        // 2. 雨刷清潔：以雨刷轉軸 (viewBox 480,586) 為圓心，掃過角度範圍內的雨點移除
+        const d0 = p.deg0, d1 = p.deg1;
+        const wiping = Math.abs(d1 - d0) > 0.01;
+        const lo = Math.min(d0, d1) - 3, hi = Math.max(d0, d1) + 3;
+
+        // 3. 更新雨點
+        let sector = 0;
+        const keep = [];
+        for (let i = 0; i < this.drops.length; i++) {
+            const d = this.drops[i];
+            d.age += dt;
+            if (d.age >= d.life) continue;
+            if (d.slide && d.age > 1.3) {
+                d.vy = Math.min(150, d.vy + 70 * dt);
+                d.y += d.vy * dt;
+                if (d.y > H + 12) continue;
+            }
+            const vx = d.x / W * 1000;
+            const vy = d.y / H * 600;
+            const dx = vx - 480, dy = 586 - vy;
+            const rr = Math.hypot(dx, dy);
+            const ang = Math.atan2(dx, dy) * 180 / Math.PI;
+            if (wiping && rr > 40 && rr < 540 && ang >= lo && ang <= hi) continue;   // 被雨刷掃走
+            if (rr < 560 && ang > -65 && ang < 55) sector++;
+            keep.push(d);
+        }
+        this.drops = keep;
+
+        // 4. 水霧：以中央視野區內的雨點數量決定，雨刷掃過後會明顯變清晰
+        const hazeTarget = Math.min(1, Math.max(0, (sector - 25) / 170)) * 0.5;
+        this.haze += (hazeTarget - this.haze) * Math.min(1, dt * 4);
+
+        // 5. 繪製
+        ctx.clearRect(0, 0, W, H);
+        if (this.haze > 0.01) {
+            ctx.fillStyle = `rgba(165, 180, 196, ${this.haze.toFixed(3)})`;
+            ctx.fillRect(0, 0, W, H);
+        }
+        if (this.drops.length) {
+            // 水痕
+            ctx.strokeStyle = 'rgba(210, 225, 240, 0.22)';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            for (const d of this.drops) {
+                if (d.vy > 8) {
+                    ctx.moveTo(d.x, d.y - Math.min(40, d.vy * 0.28));
+                    ctx.lineTo(d.x, d.y);
+                }
+            }
+            ctx.stroke();
+            // 水珠本體
+            ctx.fillStyle = 'rgba(205, 222, 238, 0.30)';
+            ctx.beginPath();
+            for (const d of this.drops) {
+                const k = Math.min(1, (d.life - d.age) / 1.2);
+                const r = d.r * k;
+                ctx.moveTo(d.x + r, d.y);
+                ctx.arc(d.x, d.y, r, 0, Math.PI * 2);
+            }
+            ctx.fill();
+            // 水珠高光 / 邊緣
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (const d of this.drops) {
+                if (d.r < 2.4) continue;
+                const k = Math.min(1, (d.life - d.age) / 1.2);
+                const r = d.r * k * 0.72;
+                ctx.moveTo(d.x - r * 0.1 + r * Math.cos(0.8), d.y - r * 0.1 + r * Math.sin(0.8));
+                ctx.arc(d.x - r * 0.1, d.y - r * 0.1, r, 0.8, 2.2);
+            }
+            ctx.stroke();
+        }
+
+        // 6. 閃電
+        if (this.flash > 0.01) {
+            ctx.fillStyle = `rgba(232, 240, 255, ${(this.flash * 0.55).toFixed(3)})`;
+            ctx.fillRect(0, 0, W, H);
+            if (this.bolt && this.flash > 0.25) {
+                ctx.save();
+                ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(1, this.flash + 0.2).toFixed(2)})`;
+                ctx.shadowColor = '#9CC8FF';
+                ctx.shadowBlur = 14;
+                ctx.lineWidth = 3;
+                ctx.lineJoin = 'round';
+                const draw = (pts) => {
+                    ctx.beginPath();
+                    ctx.moveTo(pts[0][0], pts[0][1]);
+                    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+                    ctx.stroke();
+                };
+                draw(this.bolt.pts);
+                ctx.lineWidth = 1.6;
+                this.bolt.branches.forEach(draw);
+                ctx.restore();
+            }
+            this.flash -= dt * 4.5;
+        } else {
+            this.flash = 0;
+            this.bolt = null;
+        }
+    }
+}
+
 class World3DEngine {
     constructor(canvas, routeGraph) {
         this.canvas = canvas;
@@ -3049,6 +3327,34 @@ class World3DEngine {
             map: beamTex, color: 0xFFE9B0, transparent: true, opacity: 0,
             blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
         });
+        // ===== 天氣：3D 雨絲粒子 / 光影 / 閃電 =====
+        this.wx = { drizzle: 0, storm: 0 };
+        this.wxTarget = 'clear';
+        this.flash = 0;
+        this.rainBlend = 0;
+        this.RAIN_MAX = 1800;
+        this.rainPos = new Float32Array(this.RAIN_MAX * 3);
+        for (let i = 0; i < this.RAIN_MAX; i++) {
+            this.rainPos[i * 3]     = (Math.random() - 0.5) * 32;
+            this.rainPos[i * 3 + 1] = -3 + Math.random() * 23;
+            this.rainPos[i * 3 + 2] = -100 + Math.random() * 104;
+        }
+        this.rainVerts = new Float32Array(this.RAIN_MAX * 6);
+        const rainGeo = new THREE.BufferGeometry();
+        this.rainAttr = new THREE.BufferAttribute(this.rainVerts, 3);
+        this.rainAttr.setUsage(THREE.DynamicDrawUsage);
+        rainGeo.setAttribute('position', this.rainAttr);
+        rainGeo.setDrawRange(0, 0);
+        this.rainMat = new THREE.LineBasicMaterial({ color: 0xCFE0F2, transparent: true, opacity: 0, depthWrite: false });
+        this.rainLines = new THREE.LineSegments(rainGeo, this.rainMat);
+        this.rainLines.frustumCulled = false;
+        this.rainLines.visible = false;
+        this.rainLines.renderOrder = 6;
+        this.scene.add(this.rainLines);
+        this._cRainA = new THREE.Color();
+        this._cRainB = new THREE.Color();
+        this._cWhite = new THREE.Color(1, 1, 1);
+
         this.beamMeshes = [];
         [-1, 1].forEach((side) => {
             const geo = new THREE.CylinderGeometry(4.2, 0.1, 95, 20, 1, true);
@@ -3079,6 +3385,50 @@ class World3DEngine {
 
     setHeadlights(on) {
         this.headlightsOn = !!on;
+    }
+
+    /* kind: 'clear' | 'drizzle' | 'storm' */
+    setWeather(kind) {
+        this.wxTarget = kind;
+    }
+
+    triggerLightning() {
+        this.flash = 1;
+        setTimeout(() => { this.flash = Math.max(this.flash, 0.8); }, 140);
+    }
+
+    updateRain(dt, speedMs, rainBlend) {
+        const storm = this.wx.storm, driz = this.wx.drizzle;
+        const lvl = Math.max(driz * 0.32, storm);
+        const count = rainBlend > 0.02 ? Math.floor(this.RAIN_MAX * lvl) : 0;
+        if (count < 20) {
+            this.rainLines.visible = false;
+            return;
+        }
+        this.rainLines.visible = true;
+        const fall = 9 + storm * 15;
+        const wind = storm * 7;
+        const k = 0.045 + storm * 0.02;
+        const p = this.rainPos, v = this.rainVerts;
+        for (let i = 0; i < count; i++) {
+            const o = i * 3;
+            p[o]     += wind * dt;
+            p[o + 1] -= fall * dt;
+            p[o + 2] += speedMs * dt;
+            if (p[o] > 16) p[o] -= 32;
+            if (p[o + 1] < -3) p[o + 1] += 23;
+            if (p[o + 2] > 4) p[o + 2] -= 104;
+            const q = i * 6;
+            v[q]     = p[o];
+            v[q + 1] = p[o + 1];
+            v[q + 2] = p[o + 2];
+            v[q + 3] = p[o]     - wind * k;
+            v[q + 4] = p[o + 1] + fall * k;
+            v[q + 5] = p[o + 2] - speedMs * k;
+        }
+        this.rainAttr.needsUpdate = true;
+        this.rainLines.geometry.setDrawRange(0, count * 2);
+        this.rainMat.opacity = Math.max(driz * 0.2, storm * 0.5) * rainBlend;
     }
 
     resize() {
@@ -3293,7 +3643,8 @@ class World3DEngine {
             map: ProceduralTextures.createSkyDomeTexture(false),
             side: THREE.BackSide,
             fog: false,
-            depthWrite: false
+            depthWrite: false,
+            transparent: true
         });
         this.skyDome = new THREE.Mesh(geo, this.skyDomeMat);
         this.skyDome.renderOrder = -10;
@@ -3704,9 +4055,51 @@ class World3DEngine {
             pGroup.rotation.y = Math.PI * 0.5;
             pGroup.userData.baseX = baseX;
             pGroup.userData.baseZ = baseZ;
+            pGroup.userData.doorZ = Math.min(139, Math.max(4, 4 + 7.5 * Math.round((baseZ - 4) / 7.5)));
             pGroup.userData.phaseSeed = i * 1.37;
             this.passengers3D.push(pGroup);
             this.stationGroup.add(pGroup);
+        }
+
+        // 繁忙時間群眾：96 位簡化人型 (共用幾何與材質，效能開銷低)，人流極多時加入月台
+        const crowdGeo = {
+            legs:  new THREE.CylinderGeometry(0.075, 0.065, 0.54, 6),
+            torso: new THREE.CylinderGeometry(0.18, 0.20, 0.54, 8),
+            head:  new THREE.SphereGeometry(0.18, 8, 6)
+        };
+        const crowdMats = {};
+        for (let e = 0; e < 96; e++) {
+            const arch = HK_CHIBI_ARCHETYPES[(e * 5 + 3) % HK_CHIBI_ARCHETYPES.length];
+            if (!crowdMats[arch.id]) {
+                crowdMats[arch.id] = {
+                    skin: new THREE.MeshLambertMaterial({ color: arch.skin }),
+                    top:  new THREE.MeshLambertMaterial({ color: arch.top }),
+                    bot:  new THREE.MeshLambertMaterial({ color: arch.bottom })
+                };
+            }
+            const m = crowdMats[arch.id];
+            const g = new THREE.Group();
+            const legs = new THREE.Mesh(crowdGeo.legs, m.bot);
+            legs.position.y = 0.27;
+            const torso = new THREE.Mesh(crowdGeo.torso, m.top);
+            torso.position.y = 0.81;
+            const head = new THREE.Mesh(crowdGeo.head, m.skin);
+            head.position.y = 1.24;
+            g.add(legs, torso, head);
+
+            const i = 24 + e;
+            const baseZ = 5 + ((e * 0.618034 + 0.31) % 1) * 133;
+            const baseX = -2.3 - ((e * 0.754878 + 0.17) % 1) * 3.4;
+            g.position.set(baseX, 1.08, baseZ);
+            g.rotation.y = Math.PI * 0.5;
+            g.userData.baseX = baseX;
+            g.userData.baseZ = baseZ;
+            g.userData.doorZ = Math.min(139, Math.max(4, 4 + 7.5 * Math.round((baseZ - 4) / 7.5)));
+            g.userData.phaseSeed = i * 1.37;
+            g.userData.limbs = null;
+            g.visible = false;
+            this.passengers3D.push(g);
+            this.stationGroup.add(g);
         }
 
         // 0.00m [T] 8卡停車標誌牌
@@ -3958,6 +4351,15 @@ class World3DEngine {
             crowdMul
         } = simState;
 
+        // 天氣平滑過渡 (約 3~4 秒) 與閃電衰減
+        const wxNow = performance.now();
+        const wdt = Math.min(0.1, Math.max(0, (wxNow - (this._wxT || wxNow)) / 1000));
+        this._wxT = wxNow;
+        const wxK = Math.min(1, wdt * 0.8);
+        this.wx.drizzle += ((this.wxTarget === 'drizzle' ? 1 : 0) - this.wx.drizzle) * wxK;
+        this.wx.storm   += ((this.wxTarget === 'storm' ? 1 : 0) - this.wx.storm) * wxK;
+        this.flash = Math.max(0, this.flash - wdt * 5);
+
         // 1. 平滑計算地底與露天光影過渡 (在接近出洞口 140m 內即可望見洞外明亮日光與藍天！)
         const distToOpen = this.graph.distanceToNearestOpenAir(trainS);
         // openBlend: 1.0 = 完全露天；0.0 = 深層地底；出洞前 140m 漸變拉遠霧氣並提亮天空穹頂
@@ -3969,17 +4371,32 @@ class World3DEngine {
 
         const ugColor = new THREE.Color(0x060A12);
         const oaFogColor = new THREE.Color(isSunset ? 0xB86450 : 0x8EC5FC);
+        // 雨天：天空與霧氣轉為灰暗色
+        const stormK = this.wx.storm, drizK = this.wx.drizzle;
+        const greyMix = Math.max(drizK * 0.55, stormK * 0.95);
+        if (greyMix > 0.005) {
+            this._cRainA.setHex(0x9AA6B4).lerp(this._cRainB.setHex(0x5B6675), stormK);
+            oaFogColor.lerp(this._cRainA, greyMix);
+        }
         const curFogCol = ugColor.clone().lerp(oaFogColor, openBlend);
+        const flashK = this.flash * openBlend;
+        if (flashK > 0.005) curFogCol.lerp(this._cWhite, flashK * 0.55);
+        this.skyDomeMat.opacity = 1 - greyMix * 0.93;
+        this.skyDomeMat.color.setRGB(1, 1, 1);
+        if (flashK > 0.005) this.skyDomeMat.color.lerp(this._cWhite, flashK * 0.7);
         this.scene.background = curFogCol;
         this.fog.color.copy(curFogCol);
         // 即使在地底準備出洞時，也拉遠 fog.far 至 480m，確保洞口外高樓清晰可見！
         this.fog.near = 45 + openBlend * 115;
         this.fog.far  = 210 + openBlend * 355;
+        const fogK = 1 - openBlend * (stormK * 0.5 + drizK * 0.18);   // 大雨能見度下降
+        this.fog.near *= fogK;
+        this.fog.far  *= fogK;
 
         const targetAmb = isSunset ? 0.68 : 0.90;
         const targetDir = isSunset ? 0.95 : 1.15;
-        this.ambientLight.intensity = 0.46 + (targetAmb - 0.46) * openBlend;
-        this.dirLight.intensity = 0.25 + (targetDir - 0.25) * openBlend;
+        this.ambientLight.intensity = 0.46 + (targetAmb * (1 - greyMix * 0.3) - 0.46) * openBlend + flashK * 1.6;
+        this.dirLight.intensity = 0.25 + (targetDir * (1 - greyMix * 0.55) - 0.25) * openBlend + flashK * 2.0;
         this.dirLight.color.setHex(isSunset ? 0xFFB076 : 0xFFFDF5);
         // 車頭燈關閉時僅餘微弱前照；開啟後左右雙燈漸亮 (地底最明顯，日光下較淡)
         const hlDt = Math.min(0.1, Math.max(0, (performance.now() - (this._hlT || performance.now())) / 1000));
@@ -3994,6 +4411,12 @@ class World3DEngine {
         const beamVis = lv > 0.01;
         this.beamMeshes.forEach((m) => { m.visible = beamVis; });
         this.beamMat.opacity = 0.26 * lv * (1 - openBlend * 0.75);
+
+        // 雨絲：只在露天路段 (不含葵芳隔音棚) 出現
+        let rbTarget = distToOpen <= 0 ? 1 : Math.max(0, 1 - distToOpen / 10);
+        if (distToOpen <= 0 && this.graph.isChunkKwaiFongCanopy(trainS)) rbTarget = 0;
+        this.rainBlend += (rbTarget - this.rainBlend) * Math.min(1, wdt * 3);
+        this.updateRain(wdt, (speedKmh || 0) / 3.6, this.rainBlend);
 
         // 2. 更新活動視窗內的 24m 區塊：後方保留 3 個區塊 (-72m)，前方預載 24 個區塊 (+576m)
         const centerK = Math.floor(trainS / this.CHUNK_LEN);
@@ -4071,11 +4494,13 @@ class World3DEngine {
                 }
 
                 if (doorAnimRatio > 0.65) {
-                    // 幕門開啟後：3D 人型卡通乘客擺動雙手雙腿步行穿過幕門登車！
-                    const stagger = (idx % 4) * 0.12;
-                    const walkProg = Math.max(0, (boardingRatio - stagger) / Math.max(0.2, 1 - stagger));
-                    const walkX = p.userData.baseX + walkProg * 1.65;
+                    // 幕門開啟後：乘客先走向最近的車門，再步入車廂 (人多時群眾一同擠入)
+                    const stagger = (idx % 5) * 0.1;
+                    const walkProg = Math.min(1, Math.max(0, (boardingRatio - stagger) / Math.max(0.2, 1 - stagger)));
+                    const walkX = p.userData.baseX + walkProg * (-1.0 - p.userData.baseX);
+                    const zk = Math.min(1, walkProg * 1.8);
                     p.position.x = walkX;
+                    p.position.z = p.userData.baseZ + (p.userData.doorZ - p.userData.baseZ) * (zk * zk * (3 - 2 * zk));
                     const stillOutside = walkX < -1.42;
                     p.visible = stillOutside;
 
@@ -4086,10 +4511,13 @@ class World3DEngine {
                         limbs.leftArm.rotation.x = -swing * 0.85;
                         limbs.rightArm.rotation.x = swing * 0.85;
                         p.position.y = 1.08 + (walkProg > 0 ? Math.abs(Math.cos(phase)) * 0.045 : 0);
+                    } else if (stillOutside) {
+                        p.position.y = 1.08 + (walkProg > 0 ? Math.abs(Math.cos(phase)) * 0.045 : 0);   // 簡化群眾：上下擺動
                     }
                 } else {
                     // 列車進站與候車期間：站在黃線後自然微幅呼吸晃動等候
                     p.position.x = p.userData.baseX;
+                    p.position.z = p.userData.baseZ;
                     p.position.y = 1.08;
                     p.visible = true;
                     if (limbs) {
@@ -4172,6 +4600,14 @@ class DenshaGameManager {
         this.running = false;
         this.elapsedSec = 0;
 
+        // 天氣 (每個路段隨機，只在露天路段可見)
+        this.weather = 'clear';
+        this.weatherRolledLeg = -1;
+        this.wxAnnounced = false;
+        this.lightningT = 6;
+        this.wiperDeg = -52;
+        this.wiperPrevDeg = -52;
+
         // 全域連續列車里程 trainS (米)
         this.trainS = 0;
         this.legStartS = 0;
@@ -4237,6 +4673,7 @@ class DenshaGameManager {
         this.legEvaluated = false;
 
         this.cacheDom();
+        this.rainFX = new WindshieldRainFX(document.getElementById('rain-glass'));
         this.bindControls();
         this.setNotch(7, false);
 
@@ -4366,10 +4803,7 @@ class DenshaGameManager {
         document.getElementById('btn-cam-toggle').addEventListener('click', () => {
             this.setCameraMode(this.camMode === 'cab' ? 'arcade' : 'cab');
         });
-        document.getElementById('btn-wiper').addEventListener('click', () => {
-            this.wiperOn = !this.wiperOn;
-            this.toast(this.wiperOn ? '電動雨刷：開啟' : '電動雨刷：關閉', 'info');
-        });
+        document.getElementById('btn-wiper').addEventListener('click', () => this.toggleWiper());
         document.getElementById('btn-mute').addEventListener('click', () => {
             this.audio.init();
             const m = this.audio.toggleMute();
@@ -4435,8 +4869,101 @@ class DenshaGameManager {
                 this.triggerHandrailPA();
             } else if (e.key === 'h' || e.key === 'H') {
                 this.toggleHeadlights();
+            } else if (e.key === 'r' || e.key === 'R') {
+                this.toggleWiper();
             }
         });
+    }
+
+    toggleWiper(forceOn) {
+        const on = (typeof forceOn === 'boolean') ? forceOn : !this.wiperOn;
+        this.wiperOn = on;
+        if (on) {
+            // 由當前角度接續擺動，避免跳變
+            this.wiperPhase = Math.asin(Math.max(-1, Math.min(1, (this.wiperDeg + 5) / 46)));
+        }
+        const btn = document.getElementById('btn-wiper');
+        btn.className = on
+            ? 'px-2 py-0.5 rounded-lg bg-amber-400 hover:bg-amber-300 border border-white text-[11px] font-black text-slate-950 shadow'
+            : 'px-2 py-0.5 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-600 text-[11px] font-bold text-slate-300 shadow';
+        if (this.running) this.toast(on ? '🪥 電動雨刷：開啟' : '電動雨刷：關閉', 'info');
+    }
+
+    /* 每個路段隨機天氣：只有行經露天路段的區間才會下雨 */
+    rollWeather() {
+        if (this.weatherRolledLeg === this.legIdx) return;      // 重試同一路段時維持同一天氣
+        this.weatherRolledLeg = this.legIdx;
+        const a = Math.min(this.legStartS, this.targetStopS);
+        const b = Math.max(this.legStartS, this.targetStopS);
+        const touchesOpen = this.routeGraph.openAirCorridors.some(([c, d]) => b > c - 60 && a < d + 60);
+        let w = 'clear';
+        if (touchesOpen) {
+            const prev = this.weather;
+            if (prev !== 'clear' && Math.random() < 0.5) w = prev;           // 天氣有延續性
+            else w = Math.random() < 0.45 ? 'clear' : (Math.random() < 0.55 ? 'drizzle' : 'storm');
+        }
+        this.weather = w;
+        this.world.setWeather(w);
+        this.wxAnnounced = false;
+        this.lightningT = 3 + Math.random() * 5;
+    }
+
+    doLightning() {
+        this.world.triggerLightning();
+        this.rainFX.triggerLightning();
+        setTimeout(() => this.audio.playThunder(0.6 + Math.random() * 0.6), 350 + Math.random() * 1800);
+    }
+
+    updateWeather(dt) {
+        // 雨刷角度更新 (關閉後緩緩收回原位)
+        this.wiperPrevDeg = this.wiperDeg;
+        if (this.wiperOn) {
+            this.wiperPhase += dt * 4.2;
+            this.wiperDeg = -5 + Math.sin(this.wiperPhase) * 46;
+        } else {
+            this.wiperDeg += (-52 - this.wiperDeg) * Math.min(1, dt * 6);
+        }
+        this.el.wiperArm.style.transform = `rotate(${this.wiperDeg.toFixed(1)}deg)`;
+
+        const wx = this.world.wx;
+        this.rainFX.update(dt, {
+            storm: wx.storm,
+            drizzle: wx.drizzle,
+            rainBlend: this.world.rainBlend,
+            speedMs: this.speedMs || 0,
+            deg0: this.wiperPrevDeg,
+            deg1: this.wiperDeg
+        });
+
+        if (!this.running) {
+            this.audio.setRainLevel(0);
+            return;
+        }
+        this.audio.setRainLevel(this.world.rainBlend * (wx.storm * 0.09 + wx.drizzle * 0.03));
+
+        // 天氣預告 (接近露天路段時)
+        if (this.weather !== 'clear' && !this.wxAnnounced && !this.startPhase) {
+            const dOpen = this.routeGraph.distanceToNearestOpenAir(this.trainS);
+            if (dOpen < 220) {
+                this.wxAnnounced = true;
+                if (this.weather === 'storm') {
+                    this.toast('⛈️ 露天路段大雨雷暴！雨點會遮擋視線，請按【🪥 雨刷】(R)', 'warn');
+                    this.el.ledMarquee.textContent = '⛈️ 惡劣天氣：露天路段大雨及雷暴，請開啟雨刷、小心駕駛 • Heavy rain & thunderstorm ahead.';
+                } else {
+                    this.toast('🌦️ 露天路段正下著細雨 (不影響視線)', 'info');
+                    this.el.ledMarquee.textContent = '🌦️ 露天路段有微雨，路軌濕滑請小心駕駛 • Light rain ahead.';
+                }
+            }
+        }
+
+        // 雷暴期間隨機閃電 + 雷聲
+        if (wx.storm > 0.6 && this.world.rainBlend > 0.5) {
+            this.lightningT -= dt;
+            if (this.lightningT <= 0) {
+                this.lightningT = 6 + Math.random() * 10;
+                this.doLightning();
+            }
+        }
     }
 
     setCameraMode(mode) {
@@ -4517,6 +5044,9 @@ class DenshaGameManager {
         this.trainS = this.routeGraph.stationStopS[startIdx];
         this.audio.lastJointIndex = Math.floor(this.trainS / 12);
 
+        this.weather = 'clear';
+        this.weatherRolledLeg = -1;
+        this.rainFX.clear();
         this.totalScore = 0;
         this.stopsCompleted = 0;
         this.perfectStops = 0;
@@ -4544,7 +5074,7 @@ class DenshaGameManager {
     anchorPlatform(st, stopS, rush = false) {
         this.platStation = st;
         this.platStopS = stopS;
-        this.platCrowdMul = rush ? 1.6 : 1;
+        this.platCrowdMul = rush ? 3.6 : 1;
         this.world.applyStationVisuals(st);
     }
 
@@ -4574,13 +5104,13 @@ class DenshaGameManager {
         this.boardingActive = true;
         this.boardingDone = false;
         this.boardingRatio = 0;
-        this.boardingDuration = 4.2 * st.busy * (ev.rush ? 1.75 : 1);
+        this.boardingDuration = 4.2 * st.busy * (ev.rush ? 2.1 : 1);
 
-        this.cctv.openMonitor(st, this.world.skyMode, { boardOnly: true, crowd: ev.rush ? 1.6 : 1 });
+        this.cctv.openMonitor(st, this.world.skyMode, { boardOnly: true, crowd: ev.rush ? 2.4 : 1 });
         this.audio.playAirWhoosh(0.45, 1900, 0.08);
         this.audio.playAnnouncement('mindGap');
 
-        const paxEst = Math.round(st.busy * 150 * (ev.rush ? 1.6 : 1));
+        const paxEst = Math.round(st.busy * 150 * (ev.rush ? 2.4 : 1));
         this.el.boardingBox.classList.remove('hidden');
         this.el.boardingPaxTag.textContent = `${st.zh}站起點 (~${paxEst}人)`;
         this.el.boardingTitle.innerHTML = ev.rush
@@ -4653,7 +5183,8 @@ class DenshaGameManager {
         this.boardingDone = false;
         this.boardingRatio = 0;
         this.legEvents = this.rollStopEvents(this.toStation);
-        this.boardingDuration = 4.2 * this.toStation.busy * (this.legEvents.rush ? 1.75 : 1);
+        this.rollWeather();
+        this.boardingDuration = 4.2 * this.toStation.busy * (this.legEvents.rush ? 2.1 : 1);
         this.trapRolled = false;
         this.doorTrap = { active: false, t: 0, beepT: 0 };
         this.eventPts = 0;
@@ -4692,6 +5223,10 @@ class DenshaGameManager {
         this.doorTrap = { active: false, t: 0, beepT: 0 };
         this.startPhase = false;
         this.chimeFlashing = false;
+        this.weather = 'clear';
+        this.weatherRolledLeg = -1;
+        this.world.setWeather('clear');
+        this.rainFX.clear();
         this.hideEventAlert();
         this.audio.stopAllAnnouncements();
         this.cctv.closeMonitorImmediate();
@@ -4959,7 +5494,7 @@ class DenshaGameManager {
         this.el.ledMarquee.textContent = '請小心月台空隙 • 请小心月台的空隙 • Please mind the gap.';
 
         // 左上方彈出「港鐵月台閉路電視監察器 (Platform CCTV 小電視)」！
-        this.cctv.openMonitor(this.toStation, this.world.skyMode, { crowd: this.legEvents.rush ? 1.6 : 1 });
+        this.cctv.openMonitor(this.toStation, this.world.skyMode, { crowd: this.legEvents.rush ? 2.4 : 1 });
 
         const absE = Math.abs(this.stopErr);
         const onTimeStr = Math.abs(this.timeDiff) <= 1.5 ? ' • 定刻到着!!' : '';
@@ -4977,7 +5512,7 @@ class DenshaGameManager {
         }
 
         const rushNow = this.legEvents.rush;
-        const paxEst = Math.round(this.toStation.busy * 190 * (rushNow ? 1.6 : 1));
+        const paxEst = Math.round(this.toStation.busy * 190 * (rushNow ? 2.4 : 1));
         this.el.boardingBox.classList.remove('hidden');
         this.el.boardingPaxTag.textContent = `${this.toStation.zh}站 (~${paxEst}人)`;
         this.el.boardingTitle.innerHTML = rushNow
@@ -5224,11 +5759,7 @@ class DenshaGameManager {
         this.lastTs = ts;
         this.elapsedSec += dt;
 
-        if (this.wiperOn) {
-            this.wiperPhase += dt * 4.2;
-            const deg = -5 + Math.sin(this.wiperPhase) * 46;
-            this.el.wiperArm.style.transform = `rotate(${deg}deg)`;
-        }
+        this.updateWeather(dt);
 
         const targetDoorRatio = this.doorsOpen ? 1.0 : 0.0;
         if (this.doorTrap.active) {
@@ -5468,12 +5999,15 @@ class DenshaGameManager {
             this.el.sigLabel.className = 'text-[10px] font-black text-emerald-400 tracking-wider leading-none';
         }
 
+        const wxTag = (this.weather !== 'clear' && this.world.rainBlend > 0.3)
+            ? (this.weather === 'storm' ? ' • ⛈️ 大雨雷暴' : ' • 🌦️ 細雨')
+            : '';
         if (this.routeGraph.isChunkHarbour(this.trainS)) {
             this.el.envPill.textContent = '🌊 維港過海隧道 (車速 80)';
         } else if (this.routeGraph.isPointOpenAir(this.trainS)) {
             this.el.envPill.textContent = this.routeGraph.isChunkKwaiFongCanopy(this.trainS)
                 ? '🌿 葵芳隔音高架走廊'
-                : '🏙️ 連貫露天高架走廊';
+                : '🏙️ 連貫露天高架走廊' + wxTag;
         } else {
             const dOpen = this.routeGraph.distanceToNearestOpenAir(this.trainS);
             this.el.envPill.textContent = dOpen < 130 ? `🌅 前方隧道出洞口 (${Math.round(dOpen)}m)` : '🚇 地底箱型隧道段';
