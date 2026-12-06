@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>港鐵模擬器：荃灣線 — 電車GO! 街機強化版</title>
+    <title>港鐵模擬器：荃灣線 GO!  手機版</title>
   <!-- 社群分享預覽縮圖 (WhatsApp / Line / Discord / FB) 與手機桌面圖示 -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="港鐵模擬器：荃灣線 GO!" />
@@ -232,6 +232,13 @@
             #console-wrap .interactive-zone { pointer-events: auto; }
         }
 
+        /* 月台突發事件警示橫幅 */
+        @keyframes eventAlertFlash {
+            0%, 100% { background: #B91C1C; }
+            50% { background: #D97706; }
+        }
+        .event-alert-flash { animation: eventAlertFlash 0.55s steps(1) infinite; }
+
         .scrollable-y {
             touch-action: pan-y !important;
             overflow-y: auto;
@@ -250,6 +257,12 @@
         <canvas id="three-canvas" class="block w-full h-full"></canvas>
 
         <!-- M-Train 駕駛室前擋風玻璃遮罩 (Cab View 顯示，含 A 柱與可動電動雨刷) -->
+        <!-- 車頭燈亮起：左右兩盞燈的光暈 -->
+        <div id="headlight-glow" style="position:absolute; inset:0; pointer-events:none; z-index:9; opacity:0; transition: opacity 0.25s;">
+            <div style="position:absolute; left:4%; bottom:-6%; width:34%; height:34%; border-radius:50%; background: radial-gradient(circle, rgba(255,246,214,0.85) 0%, rgba(255,226,150,0.4) 22%, rgba(255,210,120,0.0) 70%); mix-blend-mode: screen;"></div>
+            <div style="position:absolute; right:4%; bottom:-6%; width:34%; height:34%; border-radius:50%; background: radial-gradient(circle, rgba(255,246,214,0.85) 0%, rgba(255,226,150,0.4) 22%, rgba(255,210,120,0.0) 70%); mix-blend-mode: screen;"></div>
+        </div>
+
         <svg id="cab-windshield-overlay" class="absolute inset-0 w-full h-full pointer-events-none z-10 transition-opacity duration-300" viewBox="0 0 1000 600" preserveAspectRatio="none">
             <defs>
                 <linearGradient id="pillarGrad" x1="0" y1="0" x2="1" y2="0">
@@ -351,7 +364,6 @@
                     </span>
                 </div>
                 <div class="flex items-center gap-1">
-                    <button id="btn-sky-toggle" class="px-2 py-0.5 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-600 text-xs shadow" title="切換日間/黃昏">🌤️ 日間</button>
                     <button id="btn-mute" class="px-2 py-0.5 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-600 text-xs shadow" title="音效開關">🔊</button>
                     <button id="btn-open-menu" class="px-2 py-0.5 rounded-lg bg-rose-950/90 hover:bg-rose-900 border border-rose-500/60 text-[11px] font-bold text-rose-200 shadow">選單</button>
                 </div>
@@ -388,7 +400,7 @@
             </div>
         </div>
 
-        <!-- 《電車でGO!!》右側 200m 進站對位距離尺與側面迷你 M-Train 對標圖 -->
+        <!-- 右側 200m 進站對位距離尺與側面迷你 M-Train 對標圖 -->
         <div id="ddg-stop-gauge" class="hidden absolute right-2 top-20 bottom-3 w-20 sm:w-24 z-20 arcade-panel rounded-2xl p-2 flex flex-col items-center justify-between pointer-events-none border-2 border-cyan-400/70">
             <div class="w-full text-center border-b border-slate-700 pb-1">
                 <div class="text-[9px] font-black text-cyan-300 tracking-wider">STOP TARGET</div>
@@ -439,11 +451,19 @@
             </div>
         </div>
 
-        <!-- 《電車でGO!》中央大型熱血評價印章 -->
+        <!-- 月台突發事件警示橫幅 (乘客被夾 / 繁忙時間) -->
+        <div id="event-alert" class="hidden absolute top-[7.5rem] left-1/2 -translate-x-1/2 z-30 w-[90%] max-w-md pointer-events-none">
+            <div class="event-alert-flash rounded-2xl border-4 border-white px-4 py-2 text-center shadow-[0_10px_30px_rgba(0,0,0,0.9)]">
+                <div id="event-alert-title" class="text-lg sm:text-2xl font-black text-white tracking-wider">⚠️ 乘客被幕門夾住!!</div>
+                <div id="event-alert-sub" class="text-xs sm:text-sm font-bold text-yellow-200">請立即按【🟢 開門 OPEN】釋放乘客</div>
+            </div>
+        </div>
+
+        <!-- 中央大型熱血評價印章 -->
         <div id="ddg-callout-stamp" class="hidden absolute left-1/2 top-1/2 z-30 pointer-events-none text-center">
             <div id="ddg-stamp-inner" class="arcade-skew px-6 py-2.5 rounded-2xl border-4 border-white shadow-[0_10px_35px_rgba(0,0,0,0.9)]">
                 <div id="ddg-stamp-main" class="arcade-unskew text-2xl sm:text-4xl font-black tracking-wider text-white drop-shadow-[0_3px_4px_rgba(0,0,0,0.95)]">
-                    出発進行!!
+                    出發!!
                 </div>
                 <div id="ddg-stamp-sub" class="arcade-unskew text-xs sm:text-sm font-extrabold text-amber-200 tracking-widest mt-0.5">
                     ALL CLEAR • DEPARTURE!
@@ -534,9 +554,9 @@
                         <span class="text-[9px] sm:text-[10px] text-violet-100 font-semibold">車廂安全廣播 (G)</span>
                     </button>
 
-                    <button id="btn-horn" class="col-span-1 sm:col-span-2 mtr-lit-btn rounded-xl bg-gradient-to-b from-sky-500 to-blue-700 text-white font-black py-1.5 sm:py-2.5 px-1.5 border-2 border-sky-300 flex flex-col items-center justify-center">
-                        <span class="text-xs sm:text-sm leading-tight">📯 列車響號</span>
-                        <span class="text-[9px] sm:text-[10px] text-sky-100 font-semibold">雙音氣笛 (H)</span>
+                    <button id="btn-headlight" class="col-span-1 sm:col-span-2 mtr-lit-btn rounded-xl bg-gradient-to-b from-sky-500 to-blue-700 text-white font-black py-1.5 sm:py-2.5 px-1.5 border-2 border-sky-300 flex flex-col items-center justify-center">
+                        <span id="btn-headlight-title" class="text-xs sm:text-sm leading-tight">💡 車頭燈</span>
+                        <span id="btn-headlight-sub" class="text-[9px] sm:text-[10px] text-sky-100 font-semibold">左右雙燈 OFF (H)</span>
                     </button>
                 </div>
             </div>
@@ -592,9 +612,9 @@
                         <span class="px-2 py-0.5 rounded bg-cyan-400 text-slate-950 font-black text-[11px] tracking-wider">TRUE-3D CORRIDOR</span>
                     </div>
                     <h1 class="text-xl sm:text-2xl font-black text-white tracking-wide mt-1">
-                        港鐵模擬器：<span class="text-amber-300">電車GO!</span> 街機強化版
+                        港鐵模擬器：<span class="text-amber-300">荃灣線 GO!</span> 手機版
                     </h1>
-                    <p class="text-[11px] text-cyan-200/80">真實世界座標推進軌道 • 無縫連貫葵涌高架公屋工廈街景 • 護土牆出洞口</p>
+                    <p class="text-[11px] text-cyan-200/80">真實世界座標推進軌道 • 由 輕鬆誠全力支援</p>
                 </div>
                 <div class="w-12 h-12 rounded-2xl bg-[#E2231A] border-2 border-white flex flex-col items-center justify-center font-black text-white leading-none shadow-lg shrink-0">
                     <span class="text-xs">TWL</span>
@@ -608,7 +628,7 @@
                 <label class="block text-xs font-extrabold text-cyan-300 mb-1.5">1. 選擇行車方向 DIRECTION</label>
                 <div class="grid grid-cols-2 gap-2.5">
                     <button id="opt-dir-up" class="p-2.5 rounded-xl border-2 border-[#E2231A] bg-[#E2231A]/20 text-white font-black text-left">
-                        <div class="text-[10px] text-rose-300">上行往新界西</div>
+                        <div class="text-[10px] text-rose-300">上行往新界</div>
                         <div class="text-sm">中環 ➔ 荃灣</div>
                     </button>
                     <button id="opt-dir-down" class="p-2.5 rounded-xl border-2 border-slate-700 bg-slate-900/80 text-slate-300 font-black text-left">
@@ -618,94 +638,32 @@
                 </div>
             </div>
 
-            <div>
-                <label for="opt-station" class="block text-xs font-extrabold text-cyan-300 mb-1.5">2. 選擇起點車站 (推薦試玩：11. 美孚➔荔景 出洞接連貫葵涌高架街景！)</label>
-                <select id="opt-station" class="w-full rounded-xl bg-slate-950 border border-slate-600 text-white px-3 py-2.5 font-bold focus:outline-none focus:border-cyan-400">
-                </select>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                    <label class="block text-xs font-extrabold text-cyan-300 mb-1.5">3. 露天高架段天色</label>
-                    <div class="grid grid-cols-2 gap-1.5">
-                        <button id="opt-sky-day" class="py-2 px-2 rounded-xl border-2 border-sky-400 bg-sky-500/20 text-white font-bold text-xs">🌤️ 晴朗日間</button>
-                        <button id="opt-sky-sunset" class="py-2 px-2 rounded-xl border-2 border-slate-700 bg-slate-900 text-slate-300 font-bold text-xs">🌇 黃昏夜景</button>
-                    </div>
-                </div>
-                <div>
-                    <label class="block text-xs font-extrabold text-cyan-300 mb-1.5">4. 攝影機模式</label>
-                    <div class="grid grid-cols-2 gap-1.5">
-                        <button id="opt-cam-cab" class="py-2 px-2 rounded-xl border-2 border-cyan-400 bg-cyan-500/20 text-white font-bold text-xs">駕駛室</button>
-                        <button id="opt-cam-arcade" class="py-2 px-2 rounded-xl border-2 border-slate-700 bg-slate-900 text-slate-300 font-bold text-xs">全視野</button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 5. 港鐵真實廣播 MP3 音效自動讀取與本機載入面板 -->
-            <div class="bg-slate-950/90 border border-violet-400/50 rounded-2xl p-3 space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                    <div>
-                        <div class="text-xs font-extrabold text-violet-300">5. 港鐵車廂廣播 MP3 音效 (支援同資料夾自動讀取)</div>
-                        <div class="text-[10px] text-slate-400">將 4 個 MP3 放於同資料夾即可自動載入；手機或預覽模式亦可按右鍵一鍵選檔</div>
-                    </div>
-                    <label class="px-2.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-black text-[11px] border border-violet-200 cursor-pointer shrink-0 shadow">
-                        📂 選取 MP3
-                        <input id="mp3-batch-input" type="file" accept="audio/*" multiple class="hidden">
-                    </label>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
-                    <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-lg px-2 py-1">
-                        <span class="truncate text-slate-200 font-bold">🟢 請小心月台空隙.mp3</span>
-                        <div class="flex items-center gap-1 shrink-0 ml-1">
-                            <span id="pa-badge-mindGap" class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-800 text-slate-300">偵測中</span>
-                            <button data-pa-test="mindGap" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-[10px]">▶</button>
-                        </div>
-                    </div>
-                    <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-lg px-2 py-1">
-                        <span class="truncate text-slate-200 font-bold">🔴 請勿靠近車門廣播.mp3</span>
-                        <div class="flex items-center gap-1 shrink-0 ml-1">
-                            <span id="pa-badge-standBack" class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-800 text-slate-300">偵測中</span>
-                            <button data-pa-test="standBack" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-[10px]">▶</button>
-                        </div>
-                    </div>
-                    <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-lg px-2 py-1">
-                        <span class="truncate text-slate-200 font-bold">🤝 請緊握扶手.mp3</span>
-                        <div class="flex items-center gap-1 shrink-0 ml-1">
-                            <span id="pa-badge-handrail" class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-800 text-slate-300">偵測中</span>
-                            <button data-pa-test="handrail" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-[10px]">▶</button>
-                        </div>
-                    </div>
-                    <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-lg px-2 py-1">
-                        <span class="truncate text-slate-200 font-bold">🏁 荃灣線尾站.mp3</span>
-                        <div class="flex items-center gap-1 shrink-0 ml-1">
-                            <span id="pa-badge-terminal" class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-800 text-slate-300">偵測中</span>
-                            <button data-pa-test="terminal" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-[10px]">▶</button>
-                        </div>
-                    </div>
-                </div>
+            <div class="bg-slate-950/90 border border-emerald-400/40 rounded-2xl p-3 text-xs text-slate-300">
+                <span class="font-black text-emerald-300">🚉 起點：</span>由所選方向的<span class="font-bold text-white">總站月台</span>開始 — 列車已停妥、車門已開，待乘客上車完畢後，按【🔊 嘟嘟嘟】再按【🔴 關門】即可出發！
             </div>
 
             <div class="bg-slate-950/90 border border-slate-700/90 rounded-2xl p-3 text-xs text-slate-300 space-y-1">
-                <div class="font-black text-amber-300">🎮 《電車でGO!》神業車長操作指南：</div>
-                <div>• <span class="text-cyan-300 font-bold">起步與車廂廣播</span>：拉下操縱桿至 <span class="font-mono text-emerald-300">P1~P4</span> 加速；隨時可按【🤝 請緊握扶手】播放車廂安全廣播。</div>
-                <div>• <span class="text-emerald-300 font-bold">開關門與尾站自動廣播</span>：按【開門】自動播「請小心月台空隙」、按【關門】自動播「請勿靠近車門」；前往荃灣或中環尾站剩餘 <span class="text-amber-300 font-bold">100m</span> 自動播「荃灣線尾站」廣播！</div>
-                <div>• <span class="text-amber-300 font-bold">月台 CCTV 小電視</span>：停定按【開門】左上角自動開啟月台 CCTV 觀看卡通乘客先落後上，關門前先按【嘟嘟嘟提示】再按【關門】！</div>
+                <div class="font-black text-amber-300">🎮 《荃灣線 GO!》神業車長操作指南：</div>
+                <div>• <span class="text-cyan-300 font-bold">起步與車廂廣播</span>：拉下操縱桿至 <span class="font-mono text-emerald-300">P1~P4</span> 加速；</div>
+                <div>• <span class="text-emerald-300 font-bold">隨時可按 B1~B4 減速</span></div>
+                <div>• <span class="text-yellow-300 font-bold">車頭燈 (H)</span>：進入地底隧道後可開啟左右雙車頭燈照亮前方軌道可獲 +50 分。</div>
+                <div>• <span class="text-rose-300 font-bold">突發事件</span>繁忙時間月台人流極多，上落客需時，易發生夾人！</div>
+                <div>• <span class="text-amber-300 font-bold">月台小電視</span>：月台 CCTV 自動開啟觀看乘客上落，關門前可按【嘟嘟嘟提示】加分！</div>
             </div>
         </div>
 
         <div class="p-4 bg-[#060F1E] border-t border-slate-800">
             <button id="btn-launch" class="mtr-lit-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#E2231A] via-rose-600 to-amber-500 text-white font-black text-base sm:text-lg tracking-widest border-2 border-white/80">
-                出発進行!! 開始駕駛 START
+                出發進行!! 開始駕駛 START
             </button>
         </div>
     </div>
 </div>
 
 <!-- =========================================================
-     《電車でGO!!》單站運轉評價結算視窗
+     單站運轉評價結算視窗
      ========================================================= -->
-<div id="result-modal" class="hidden fixed inset-0 z-50 bg-slate-950/88 backdrop-blur-sm flex items-center justify-center p-3">
+<div id="result-modal" class="hidden fixed inset-0 z-50 bg-slate-950/25 flex items-end sm:items-center justify-center p-3 pb-5">
     <div class="w-full max-w-md bg-[#0A182D] border-2 border-cyan-400/70 rounded-3xl shadow-[0_0_45px_rgba(0,240,255,0.28)] overflow-hidden">
         <div id="res-top-bar" class="px-5 py-3.5 bg-gradient-to-r from-[#071120] via-[#13294B] to-[#071120] border-b-4 border-[#E2231A] flex items-center justify-between">
             <div>
@@ -774,7 +732,7 @@
             <div class="bg-rose-950/50 border border-rose-500/40 rounded-2xl p-3 text-rose-100">
                 <div class="font-black text-rose-300 text-sm mb-1">⚠️ 列車車頭已越過月台 [T] 停車區上限 (±4.00m)！</div>
                 <p class="text-xs text-rose-200/90 leading-relaxed">
-                    根據港鐵行車安全規章，列車越過有效停車區後不得擅自倒車開門，本區間判定為 <span class="font-black text-white">FAIL (0 PTS)</span>。請選擇直接前往下一站繼續行程、重試本區間或返回主選單。
+                    根據行車安全規章，列車越過有效停車區後不得擅自倒車開門，本區間判定為 <span class="font-black text-white">FAIL (0 PTS)</span>。請選擇直接前往下一站繼續行程、重試本區間或返回主選單。
                 </p>
             </div>
 
@@ -850,7 +808,7 @@
 <script>
 /**
  * ============================================================================
- * 《港鐵模擬器：荃灣線 — 電車GO! 街機強化版》
+ * 《港鐵模擬器：荃灣線 GO! 街機強化版》
  * 核心工程設計：
  * 1. 全域統一里程世界座標 (Route World-Locked Coordinate System)：
  *    - 列車里程 `trainS` (米) 隨前進嚴格遞增：`trainS += speedMs * dt`。
@@ -1551,12 +1509,6 @@ class SynthAudioEngine {
         this.playBeepTone(622, 0.48, 'sine', 0.11, 0.28);
     }
 
-    /* 列車雙音氣笛響號 */
-    playHorn() {
-        this.playBeepTone(370, 0.44, 'sawtooth', 0.11, 0);
-        this.playBeepTone(466, 0.44, 'sawtooth', 0.10, 0);
-    }
-
     /* 《電車でGO!》街機熱血和弦音效 */
     playArcadeFanfare(kind = 'start') {
         if (kind === 'perfect') {
@@ -2036,11 +1988,66 @@ class PlatformCCTVPipRenderer {
         this.totalAlight = 0;
         this.totalBoard = 0;
         this._hideTimer = null;
+        this.trap = null;
+        this.trapArch = null;
+    }
+
+    /* 乘客被幕門夾住事件：小電視內顯示被夾乘客與紅色警告 */
+    setTrap(on) {
+        if (on) {
+            this.trapArch = HK_CHIBI_ARCHETYPES[Math.floor(Math.random() * HK_CHIBI_ARCHETYPES.length)];
+            this.trap = { phase: 'stuck', t: 0 };
+        } else {
+            this.trap = null;
+        }
+    }
+
+    releaseTrap() {
+        if (this.trap) { this.trap.phase = 'free'; this.trap.t = 0; }
+    }
+
+    drawTrapActor(ctx, dt) {
+        if (!this.trap || !this.doors) return;
+        const tr = this.trap;
+        tr.t += dt;
+        const d = this.doors[1];
+        let x = d.cx, y = d.cy + 4, walking = false;
+        if (tr.phase === 'stuck') {
+            x += Math.sin(tr.t * 19) * 1.8;   // 掙扎抖動
+        } else {
+            const k = Math.min(1, tr.t / 1.0);
+            y = d.cy + 4 - k * 30;            // 重新開門後步入車廂
+            walking = true;
+            if (k >= 1) { this.trap = null; return; }
+        }
+        const actor = { arch: this.trapArch || HK_CHIBI_ARCHETYPES[0], phaseSeed: 0.7 };
+        this.drawChibiCharacter(ctx, x, y, 1.12, actor, walking, -1, true);
+
+        if (tr.phase === 'stuck') {
+            const pulse = 0.5 + 0.5 * Math.sin(tr.t * 12);
+            ctx.save();
+            ctx.strokeStyle = `rgba(239, 68, 68, ${0.55 + pulse * 0.4})`;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(x, y - 22, 34 + pulse * 5, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = '#EF4444';
+            ctx.beginPath();
+            ctx.arc(x + 20, y - 58, 11, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.font = '900 15px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('!', x + 20, y - 52);
+            ctx.textAlign = 'left';
+            ctx.restore();
+        }
     }
 
     /* 按下【開門】時啟動小電視並依車站繁忙度生成「先落後上」卡通乘客佇列 */
-    openMonitor(station, skyMode = 'day') {
+    openMonitor(station, skyMode = 'day', opts = {}) {
         if (!this.ctx || !station) return;
+        this.trap = null;
         clearTimeout(this._hideTimer);
 
         this.station = station;
@@ -2061,8 +2068,12 @@ class PlatformCCTVPipRenderer {
         ];
 
         const busy = station.busy || 1.1;
-        const alightPerDoor = Math.max(2, Math.min(5, Math.round(2.4 * busy)));
-        const boardPerDoor  = Math.max(3, Math.min(6, Math.round(3.2 * busy)));
+        const crowd = opts.crowd || 1;   // 繁忙時間人流倍數
+        const alightPerDoor = opts.boardOnly ? 0 : Math.max(2, Math.min(8, Math.round(2.4 * busy * crowd)));
+        const boardPerDoor  = Math.max(3, Math.min(9, Math.round(3.2 * busy * crowd)));
+        const boardBase = opts.boardOnly ? 0.05 : 0.28;
+        const rankCount = Math.ceil(boardPerDoor / 2);
+        const rankStep = Math.min(0.14, 0.5 / rankCount);
 
         this.alightingActors = [];
         this.boardingActors = [];
@@ -2100,11 +2111,11 @@ class PlatformCCTVPipRenderer {
                 const side = (j % 2 === 0) ? -1 : 1; // 左右兩列排隊
                 const rank = Math.floor(j / 2);
                 const queueX = d.cx + side * (25 + rank * 15);
-                const queueY = d.cy + 26 + rank * 19;
+                const queueY = d.cy + 26 + (rank % 3) * 19;
                 const isLateRunner = (j === boardPerDoor - 1 && dIdx === 1);
                 const startP = isLateRunner
                     ? 0.64
-                    : 0.28 + rank * 0.14 + (side > 0 ? 0.05 : 0) + dIdx * 0.02;
+                    : boardBase + rank * rankStep + (side > 0 ? 0.05 : 0) + dIdx * 0.02;
                 const endP = Math.min(0.97, startP + (isLateRunner ? 0.27 : 0.23));
 
                 this.boardingActors.push({
@@ -2143,6 +2154,7 @@ class PlatformCCTVPipRenderer {
 
     closeMonitorImmediate() {
         clearTimeout(this._hideTimer);
+        this.trap = null;
         this.active = false;
         this.closingSeq = false;
         this.lockedBanner = false;
@@ -2300,12 +2312,18 @@ class PlatformCCTVPipRenderer {
             this.drawChibiCharacter(ctx, item.x, item.y, sc, item.actor, item.walking, item.facing, item.rushing);
         }
 
+        // 5b. 被幕門夾住的乘客
+        this.drawTrapActor(ctx, dt);
+
         // 6. CCTV 四角十字準星框線、時間戳記與「請勿靠近車門 / 車門鎖緊」動態橫幅
         this.drawCctvHudOverlay(ctx, W, H, chimeFlashing, doorAnimRatio);
 
         // 更新底部 HTML OSD 文字
         this.countsEl.textContent = `落車: ${alightedCount}/${this.totalAlight}人 | 上車: ${boardedCount}/${this.totalBoard}人`;
-        if (this.lockedBanner) {
+        if (this.trap && this.trap.phase === 'stuck') {
+            this.stateEl.textContent = 'TRAPPED ⚠️';
+            this.stateEl.className = 'px-1.5 py-0.2 rounded bg-rose-600/50 border border-rose-300 text-white font-black shrink-0 animate-pulse';
+        } else if (this.lockedBanner) {
             this.stateEl.textContent = 'LOCKED ✅';
             this.stateEl.className = 'px-1.5 py-0.2 rounded bg-cyan-500/25 border border-cyan-300 text-cyan-200 font-black shrink-0';
         } else if (chimeFlashing) {
@@ -2908,8 +2926,20 @@ class PlatformCCTVPipRenderer {
         ctx.moveTo(W * 0.5, H * 0.5 - 8); ctx.lineTo(W * 0.5, H * 0.5 + 8);
         ctx.stroke();
 
-        // 按下【嘟嘟嘟提示】時小電視內浮現港鐵雙語警示橫幅
-        if (chimeFlashing) {
+        // 乘客被夾：最高優先級紅色閃爍橫幅
+        if (this.trap && this.trap.phase === 'stuck') {
+            const flash = Math.floor(performance.now() / 260) % 2 === 0;
+            ctx.fillStyle = flash ? 'rgba(185, 28, 28, 0.94)' : 'rgba(217, 119, 6, 0.94)';
+            ctx.fillRect(18, H - 48, W - 36, 36);
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(18, H - 48, W - 36, 36);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '900 13px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('⚠️ 乘客被夾！請即重新開門 PASSENGER CAUGHT', W * 0.5, H - 25);
+            ctx.textAlign = 'left';
+        } else if (chimeFlashing) {
             ctx.fillStyle = 'rgba(153, 27, 27, 0.88)';
             ctx.fillRect(28, H - 44, W - 56, 30);
             ctx.strokeStyle = '#FACC15';
@@ -2978,6 +3008,51 @@ class World3DEngine {
         this.headLight.target = this.headLightTarget;
         this.scene.add(this.headLight);
 
+        // 左右雙車頭燈 (SpotLight 常駐場景以免切換時重新編譯著色器，關燈時強度為 0)
+        this.headlightsOn = false;
+        this.headlightLevel = 0;
+        this.dualLamps = [];
+        [-1, 1].forEach((side) => {
+            const lamp = new THREE.SpotLight(0xFFF1CC, 0, 190, Math.PI / 6.5, 0.55, 1.0);
+            lamp.position.set(side * 0.85, 1.0, -0.6);
+            const tgt = new THREE.Object3D();
+            tgt.position.set(side * 0.35, 0.1, -80);
+            this.scene.add(tgt);
+            lamp.target = tgt;
+            this.scene.add(lamp);
+            this.dualLamps.push(lamp);
+        });
+
+        // 光束 (加色混合錐體，漸層由車頭向遠方淡出)
+        const bc = document.createElement('canvas');
+        bc.width = 4; bc.height = 64;
+        const bx = bc.getContext('2d');
+        const bg = bx.createLinearGradient(0, 64, 0, 0);   // 下 = 近車頭，上 = 遠方
+        bg.addColorStop(0, '#FFFFFF');
+        bg.addColorStop(0.18, '#9A9482');
+        bg.addColorStop(0.6, '#2A2820');
+        bg.addColorStop(1, '#000000');
+        bx.fillStyle = bg;
+        bx.fillRect(0, 0, 4, 64);
+        const beamTex = new THREE.CanvasTexture(bc);
+        this.beamMat = new THREE.MeshBasicMaterial({
+            map: beamTex, color: 0xFFE9B0, transparent: true, opacity: 0,
+            blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+        });
+        this.beamMeshes = [];
+        [-1, 1].forEach((side) => {
+            const geo = new THREE.CylinderGeometry(4.2, 0.1, 95, 20, 1, true);
+            geo.translate(0, 47.5, 0);
+            geo.rotateX(-Math.PI / 2);
+            const m = new THREE.Mesh(geo, this.beamMat);
+            m.position.set(side * 0.85, 1.0, -0.6);
+            m.rotation.y = -side * 0.012;
+            m.visible = false;
+            m.renderOrder = 5;
+            this.scene.add(m);
+            this.beamMeshes.push(m);
+        });
+
         // 活動世界區塊快取 Map<k, THREE.Group> (按 k 確定性生成，永不跳動或重洗)
         this.activeChunks = new Map();
 
@@ -2990,6 +3065,10 @@ class World3DEngine {
         this.buildOncomingMTrain3D();
 
         this.resize();
+    }
+
+    setHeadlights(on) {
+        this.headlightsOn = !!on;
     }
 
     resize() {
@@ -3864,7 +3943,9 @@ class World3DEngine {
             speedKmh,
             oncomingWorldS,
             oncomingActive,
-            elapsedSec
+            elapsedSec,
+            targetStopS,
+            crowdMul
         } = simState;
 
         // 1. 平滑計算地底與露天光影過渡 (在接近出洞口 140m 內即可望見洞外明亮日光與藍天！)
@@ -3890,7 +3971,19 @@ class World3DEngine {
         this.ambientLight.intensity = 0.46 + (targetAmb - 0.46) * openBlend;
         this.dirLight.intensity = 0.25 + (targetDir - 0.25) * openBlend;
         this.dirLight.color.setHex(isSunset ? 0xFFB076 : 0xFFFDF5);
-        this.headLight.intensity = 1.55 - openBlend * 1.15;
+        // 車頭燈關閉時僅餘微弱前照；開啟後左右雙燈漸亮 (地底最明顯，日光下較淡)
+        const hlDt = Math.min(0.1, Math.max(0, (performance.now() - (this._hlT || performance.now())) / 1000));
+        this._hlT = performance.now();
+        const hlTarget = this.headlightsOn ? 1 : 0;
+        this.headlightLevel += (hlTarget - this.headlightLevel) * Math.min(1, hlDt * 9);
+        if (Math.abs(hlTarget - this.headlightLevel) < 0.004) this.headlightLevel = hlTarget;
+        const lv = this.headlightLevel;
+        this.headLight.intensity = (0.45 - openBlend * 0.3) + lv * 0.25;
+        const lampPower = 2.7 - openBlend * 1.4;
+        this.dualLamps.forEach((l) => { l.intensity = lampPower * lv; });
+        const beamVis = lv > 0.01;
+        this.beamMeshes.forEach((m) => { m.visible = beamVis; });
+        this.beamMat.opacity = 0.26 * lv * (1 - openBlend * 0.75);
 
         // 2. 更新活動視窗內的 24m 區塊：後方保留 3 個區塊 (-72m)，前方預載 24 個區塊 (+576m)
         const centerK = Math.floor(trainS / this.CHUNK_LEN);
@@ -3958,7 +4051,7 @@ class World3DEngine {
             const flashOn = doorChimeFlashing && (Math.floor(performance.now() / 120) % 2 === 0);
             this.doorLampMat.color.setHex(flashOn ? 0xFF1E38 : (doorAnimRatio > 0.05 ? 0xF59E0B : 0x3B080E));
 
-            const maxPax = Math.round(activeStation.busy * 15);
+            const maxPax = Math.min(this.passengers3D.length, Math.round(activeStation.busy * 15 * (crowdMul || 1)));
             this.passengers3D.forEach((p, idx) => {
                 const limbs = p.userData.limbs;
                 const phase = elapsedSec * 9.5 + p.userData.phaseSeed;
@@ -4004,8 +4097,9 @@ class World3DEngine {
         }
 
         // 6. 進站前軌道旁 3D 三色號誌機 (位於月台入口前：activeStationStopS - 165m)
-        const remDist = activeStationStopS - trainS;
-        const signalWorldS = activeStationStopS - 165;
+        const sigStopS = (targetStopS !== undefined) ? targetStopS : activeStationStopS;
+        const remDist = sigStopS - trainS;
+        const signalWorldS = sigStopS - 165;
         const sigZ = trainS - signalWorldS;
         if (sigZ < 10 && sigZ > -420) {
             this.signal3D.visible = true;
@@ -4096,6 +4190,18 @@ class DenshaGameManager {
         this.clockNowSec = 8 * 3600 + 15 * 60;
         this.clockTargetSec = this.clockNowSec + 62;
 
+        // 月台突發事件 / 起點上客 / 月台錨定 (離站後才切換至下一站月台，畫面連貫不跳變)
+        this.doorTrap = { active: false, t: 0, beepT: 0 };
+        this.startPhase = false;
+        this.trapRolled = false;
+        this.eventPts = 0;
+        this.eventNotes = [];
+        this.legEvents = { rush: false, trapChance: 0.24 };
+        this.dwellEvents = this.legEvents;
+        this.platStation = null;
+        this.platStopS = 0;
+        this.platCrowdMul = 1;
+
         // 車門與乘客
         this.doorsOpen = false;
         this.doorClosingBusy = false;
@@ -4121,14 +4227,13 @@ class DenshaGameManager {
         this.legEvaluated = false;
 
         this.cacheDom();
-        this.populateStationSelect();
         this.bindControls();
         this.setNotch(7, false);
 
         // 標題背景即時預覽葵涌高架連貫街景走廊！
         this.trainS = this.routeGraph.openAirCorridors[0][0] + 240;
         this.targetStopS = this.routeGraph.stationStopS[11];
-        this.world.applyStationVisuals(this.routeGraph.stations[11]);
+        this.anchorPlatform(this.routeGraph.stations[11], this.routeGraph.stationStopS[11], false);
 
         this.lastTs = performance.now();
         requestAnimationFrame((ts) => this.tick(ts));
@@ -4185,7 +4290,9 @@ class DenshaGameManager {
             btnClose: document.getElementById('btn-door-close'),
             btnChime: document.getElementById('btn-chime'),
             btnHandrail: document.getElementById('btn-handrail'),
-            btnHorn: document.getElementById('btn-horn'),
+            btnHeadlight: document.getElementById('btn-headlight'),
+            btnHeadlightSub: document.getElementById('btn-headlight-sub'),
+            headlightGlow: document.getElementById('headlight-glow'),
 
             mcBadge: document.getElementById('mc-badge'),
             mcDragZone: document.getElementById('mc-drag-zone'),
@@ -4194,29 +4301,13 @@ class DenshaGameManager {
             mcLabels: document.getElementById('mc-labels'),
 
             titleModal: document.getElementById('title-modal'),
-            optStation: document.getElementById('opt-station'),
+            eventAlert: document.getElementById('event-alert'),
+            eventAlertTitle: document.getElementById('event-alert-title'),
+            eventAlertSub: document.getElementById('event-alert-sub'),
             resultModal: document.getElementById('result-modal'),
             overrunModal: document.getElementById('overrun-modal'),
             finalModal: document.getElementById('final-modal')
         };
-    }
-
-    populateStationSelect() {
-        const list = this.direction === 'UP' ? [...TSUEN_WAN_STATIONS] : [...TSUEN_WAN_STATIONS].reverse();
-        const sel = this.el.optStation;
-        sel.innerHTML = '';
-        for (let i = 0; i < list.length - 1; i++) {
-            const s = list[i];
-            const n = list[i + 1];
-            const tag = (n.id === 'TSW' || n.id === 'CEN') ? ' [🏁尾站100m自動廣播]'
-                      : (s.id === 'MEF' && n.id === 'LAK') ? ' [★出洞+連貫葵涌高架]'
-                      : ((s.id === 'ADM' && n.id === 'TST') || (s.id === 'TST' && n.id === 'ADM') ? ' [🌊維港過海80km/h]'
-                      : (n.env === 'elevated' || n.env === 'open_air' ? ' [🏙️無縫露天街景]' : ''));
-            const opt = document.createElement('option');
-            opt.value = String(i);
-            opt.textContent = `${i + 1}. ${s.zh} (${s.en}) ➔ ${n.zh}${tag}`;
-            sel.appendChild(opt);
-        }
     }
 
     refreshPAStatusBadges() {
@@ -4249,68 +4340,17 @@ class DenshaGameManager {
         this.audio.onPAStatusChange = () => this.refreshPAStatusBadges();
         this.refreshPAStatusBadges();
 
-        const mp3Input = document.getElementById('mp3-batch-input');
-        if (mp3Input) {
-            mp3Input.addEventListener('change', (e) => {
-                const count = this.audio.loadCustomPAFiles(e.target.files);
-                this.refreshPAStatusBadges();
-                if (count > 0) {
-                    this.toast(`🎵 成功載入 ${count} 個港鐵廣播 MP3 音效檔！`, 'ok');
-                } else {
-                    this.toast('⚠️ 未匹配到對應檔名（請包含：空隙 / 靠近 / 扶手 / 尾站）', 'warn');
-                }
-                mp3Input.value = '';
-            });
-        }
-
-        document.querySelectorAll('[data-pa-test]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                const key = btn.getAttribute('data-pa-test');
-                this.audio.playAnnouncement(key);
-            });
-        });
-
         const dirUp = document.getElementById('opt-dir-up');
         const dirDown = document.getElementById('opt-dir-down');
         dirUp.addEventListener('click', () => {
             this.direction = 'UP';
             dirUp.className = 'p-2.5 rounded-xl border-2 border-[#E2231A] bg-[#E2231A]/20 text-white font-black text-left';
             dirDown.className = 'p-2.5 rounded-xl border-2 border-slate-700 bg-slate-900/80 text-slate-300 font-black text-left';
-            this.populateStationSelect();
         });
         dirDown.addEventListener('click', () => {
             this.direction = 'DOWN';
             dirDown.className = 'p-2.5 rounded-xl border-2 border-[#E2231A] bg-[#E2231A]/20 text-white font-black text-left';
             dirUp.className = 'p-2.5 rounded-xl border-2 border-slate-700 bg-slate-900/80 text-slate-300 font-bold text-left';
-            this.populateStationSelect();
-        });
-
-        const skyDay = document.getElementById('opt-sky-day');
-        const skySunset = document.getElementById('opt-sky-sunset');
-        skyDay.addEventListener('click', () => {
-            this.world.setSkyMode('day');
-            document.getElementById('btn-sky-toggle').textContent = '🌤️ 日間';
-            skyDay.className = 'py-2 px-2 rounded-xl border-2 border-sky-400 bg-sky-500/20 text-white font-bold text-xs';
-            skySunset.className = 'py-2 px-2 rounded-xl border-2 border-slate-700 bg-slate-900 text-slate-300 font-bold text-xs';
-        });
-        skySunset.addEventListener('click', () => {
-            this.world.setSkyMode('sunset');
-            document.getElementById('btn-sky-toggle').textContent = '🌇 黃昏';
-            skySunset.className = 'py-2 px-2 rounded-xl border-2 border-amber-400 bg-amber-500/20 text-white font-bold text-xs';
-            skyDay.className = 'py-2 px-2 rounded-xl border-2 border-slate-700 bg-slate-900 text-slate-300 font-bold text-xs';
-        });
-
-        const camCab = document.getElementById('opt-cam-cab');
-        const camArcade = document.getElementById('opt-cam-arcade');
-        camCab.addEventListener('click', () => {
-            this.setCameraMode('cab');
-            camCab.className = 'py-2 px-2 rounded-xl border-2 border-cyan-400 bg-cyan-500/20 text-white font-bold text-xs';
-            camArcade.className = 'py-2 px-2 rounded-xl border-2 border-slate-700 bg-slate-900 text-slate-300 font-bold text-xs';
-        });
-        camArcade.addEventListener('click', () => {
-            this.setCameraMode('arcade');
-            camArcade.className = 'py-2 px-2 rounded-xl border-2 border-cyan-400 bg-cyan-500/20 text-white font-bold text-xs';
-            camCab.className = 'py-2 px-2 rounded-xl border-2 border-slate-700 bg-slate-900 text-slate-300 font-bold text-xs';
         });
 
         document.getElementById('btn-cam-toggle').addEventListener('click', () => {
@@ -4319,12 +4359,6 @@ class DenshaGameManager {
         document.getElementById('btn-wiper').addEventListener('click', () => {
             this.wiperOn = !this.wiperOn;
             this.toast(this.wiperOn ? '電動雨刷：開啟' : '電動雨刷：關閉', 'info');
-        });
-        document.getElementById('btn-sky-toggle').addEventListener('click', () => {
-            const next = this.world.skyMode === 'day' ? 'sunset' : 'day';
-            this.world.setSkyMode(next);
-            document.getElementById('btn-sky-toggle').textContent = next === 'day' ? '🌤️ 日間' : '🌇 黃昏';
-            this.toast(next === 'day' ? '露天高架天色：晴朗日間' : '露天高架天色：黃昏萬家燈火', 'info');
         });
         document.getElementById('btn-mute').addEventListener('click', () => {
             this.audio.init();
@@ -4339,8 +4373,7 @@ class DenshaGameManager {
             this.audio.init();
             this.audio.stopAllAnnouncements();
             this.audio.primeAutoplayTracks();
-            const startIdx = parseInt(this.el.optStation.value, 10) || 0;
-            this.startCampaign(startIdx);
+            this.startCampaign(0);
         });
         document.getElementById('btn-next-leg').addEventListener('click', () => {
             this.el.resultModal.classList.add('hidden');
@@ -4367,7 +4400,7 @@ class DenshaGameManager {
         this.el.btnClose.addEventListener('click', () => this.closeDoors());
         this.el.btnChime.addEventListener('click', () => this.triggerDoorChime());
         this.el.btnHandrail.addEventListener('click', () => this.triggerHandrailPA());
-        this.el.btnHorn.addEventListener('click', () => this.triggerHorn());
+        this.el.btnHeadlight.addEventListener('click', () => this.toggleHeadlights());
 
         this.bindMasterLever();
 
@@ -4391,7 +4424,7 @@ class DenshaGameManager {
             } else if (e.key === 'g' || e.key === 'G') {
                 this.triggerHandrailPA();
             } else if (e.key === 'h' || e.key === 'H') {
-                this.triggerHorn();
+                this.toggleHeadlights();
             }
         });
     }
@@ -4466,7 +4499,7 @@ class DenshaGameManager {
         }
     }
 
-    startCampaign(startIdx) {
+    startCampaign(startIdx = 0) {
         this.routeGraph.rebuild(this.direction);
         this.world.resetForRoute();
 
@@ -4486,8 +4519,86 @@ class DenshaGameManager {
 
         this.setupLeg(true);
         this.running = true;
+        this.toggleHeadlights(false);
+        this.beginOriginBoarding();
+    }
+
+    /* 隨機月台事件：繁忙時間 (人流極多) 與夾人機率 */
+    rollStopEvents(st) {
+        const busy = (st && st.busy) || 1;
+        const rush = Math.random() < Math.min(0.45, 0.12 + (busy - 0.9) * 0.34);
+        return { rush, trapChance: rush ? 0.5 : 0.24 };
+    }
+
+    /* 將 3D 月台錨定於指定車站 (離站後才換到下一站，避免停車畫面突然跳變) */
+    anchorPlatform(st, stopS, rush = false) {
+        this.platStation = st;
+        this.platStopS = stopS;
+        this.platCrowdMul = rush ? 1.6 : 1;
+        this.world.applyStationVisuals(st);
+    }
+
+    showEventAlert(title, sub) {
+        this.el.eventAlertTitle.textContent = title;
+        this.el.eventAlertSub.textContent = sub;
+        this.el.eventAlert.classList.remove('hidden');
+    }
+
+    hideEventAlert() {
+        this.el.eventAlert.classList.add('hidden');
+    }
+
+    /* 遊戲開始：列車已停在起點總站月台、車門已開，乘客上車完畢後玩家才能關門出發 */
+    beginOriginBoarding() {
+        const st = this.fromStation;
+        const ev = this.rollStopEvents(st);
+        this.dwellEvents = ev;
+        this.trapRolled = false;
+        this.startPhase = true;
+
+        this.anchorPlatform(st, this.routeGraph.stationStopS[this.legIdx], ev.rush);
+
+        this.doorsOpen = true;
+        this.doorClosingBusy = false;
+        this.doorAnimRatio = 1;
+        this.boardingActive = true;
+        this.boardingDone = false;
+        this.boardingRatio = 0;
+        this.boardingDuration = 4.2 * st.busy * (ev.rush ? 1.75 : 1);
+
+        this.cctv.openMonitor(st, this.world.skyMode, { boardOnly: true, crowd: ev.rush ? 1.6 : 1 });
+        this.audio.playAirWhoosh(0.45, 1900, 0.08);
+        this.audio.playAnnouncement('mindGap');
+
+        const paxEst = Math.round(st.busy * 150 * (ev.rush ? 1.6 : 1));
+        this.el.boardingBox.classList.remove('hidden');
+        this.el.boardingPaxTag.textContent = `${st.zh}站起點 (~${paxEst}人)`;
+        this.el.boardingTitle.innerHTML = ev.rush
+            ? `<span class="w-2 h-2 rounded-full bg-rose-400 animate-ping"></span> 🔥 繁忙時間 • 月台人流極多 • 乘客上車中`
+            : `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> 起點站車門已開 • 乘客上車中`;
+        this.el.boardingTip.textContent = '待乘客全部上車後，先按【🔊 嘟嘟嘟提示】再按【🔴 關門 CLOSE】出發！';
+        this.el.ledMarquee.textContent = `${st.zh}站 • 請小心月台空隙 • 乘客上車中 • Please mind the gap.`;
+
+        if (ev.rush) {
+            this.showEventAlert('🔥 繁忙時間！月台人流極多', '上車需時較長，關門時請留意有乘客衝門');
+            setTimeout(() => this.hideEventAlert(), 3200);
+        }
+        this.showCalloutStamp('乘客上車中', `${st.zh} ${st.en.toUpperCase()} • 請等候乘客上車`, 'from-sky-500 to-blue-600');
+        this.refreshDoorUI();
+    }
+
+    /* 起點站關門完成：解除聯鎖，列車正式出發 */
+    finishOriginDeparture() {
+        this.startPhase = false;
+        this.departChimeBonus = false;
+        this.chimePlayed = false;
+        this.boardingActive = false;
+        this.boardingDone = false;
+        this.boardingRatio = 0;
         this.audio.playArcadeFanfare('start');
+        this.updateMarquee('depart');
         this.showCalloutStamp('出発進行!!', `NEXT STOP: ${this.toStation.zh} ${this.toStation.en.toUpperCase()}`, 'from-emerald-500 to-cyan-600');
+        this.refreshDoorUI();
     }
 
     get fromStation() { return this.routeGraph.stations[this.legIdx]; }
@@ -4531,7 +4642,13 @@ class DenshaGameManager {
         this.boardingActive = false;
         this.boardingDone = false;
         this.boardingRatio = 0;
-        this.boardingDuration = 4.2 * this.toStation.busy;
+        this.legEvents = this.rollStopEvents(this.toStation);
+        this.boardingDuration = 4.2 * this.toStation.busy * (this.legEvents.rush ? 1.75 : 1);
+        this.trapRolled = false;
+        this.doorTrap = { active: false, t: 0, beepT: 0 };
+        this.eventPts = 0;
+        this.eventNotes = [];
+        this.hideEventAlert();
 
         this.legEvaluated = false;
         this.approachAnnounced = false;
@@ -4545,7 +4662,8 @@ class DenshaGameManager {
         this.oncomingActive = false;
         this.oncomingTriggerS = this.legStartS + specs.distance * 0.35;
 
-        this.world.applyStationVisuals(this.toStation);
+        // 重試/重置時才立即更換月台；正常連續行駛則於離站後才換 (見 tick)
+        if (snapToOrigin) this.anchorPlatform(this.toStation, this.targetStopS, this.legEvents.rush);
 
         this.setNotch(6, false);
         this.el.hudNextSt.textContent = `${this.toStation.zh} ${this.toStation.en}`;
@@ -4561,6 +4679,10 @@ class DenshaGameManager {
         this.overrunState = 'NORMAL';
         this.doorsOpen = false;
         this.doorClosingBusy = false;
+        this.doorTrap = { active: false, t: 0, beepT: 0 };
+        this.startPhase = false;
+        this.chimeFlashing = false;
+        this.hideEventAlert();
         this.audio.stopAllAnnouncements();
         this.cctv.closeMonitorImmediate();
         this.el.boardingBox.classList.add('hidden');
@@ -4592,8 +4714,8 @@ class DenshaGameManager {
             return;
         }
         this.legIdx++;
-        // 將列車精準定位於該站 [T] 標出發位置，乾淨重置所有旗標並繼續前往下一站！
-        this.setupLeg(true);
+        // 保持列車當前位置連貫繼續行駛 (不再瞬移回 [T] 標)
+        this.setupLeg(false);
         this.running = true;
         this.audio.playArcadeFanfare('start');
         this.showCalloutStamp('出発進行!!', `NEXT STOP: ${this.toStation.zh} ${this.toStation.en.toUpperCase()}`, 'from-emerald-500 to-cyan-600');
@@ -4688,7 +4810,8 @@ class DenshaGameManager {
                 this.el.ledMarquee.textContent = `列車即將抵達終點站：${st.zh}，所有乘客請落車 • We are approaching ${st.en}, the terminal station.`;
             } else {
                 const xZh = st.xferZh ? `，轉乘${st.xferZh}嘅乘客請準備落車` : '';
-                this.el.ledMarquee.textContent = `即將抵達：${st.zh}，左邊車門將會打開${xZh} • Approaching ${st.en}. Doors will open on the left.`;
+                const rushZh = (this.legEvents && this.legEvents.rush) ? ' 🔥 繁忙時間，月台人流極多' : '';
+                this.el.ledMarquee.textContent = `即將抵達：${st.zh}，左邊車門將會打開${xZh}${rushZh} • Approaching ${st.en}. Doors will open on the left.`;
             }
         }
     }
@@ -4716,17 +4839,24 @@ class DenshaGameManager {
         this._toastTimer = setTimeout(() => this.el.miniToast.classList.add('hidden'), 2500);
     }
 
-    triggerHorn() {
-        this.audio.playHorn();
-        if (this.oncomingActive && !this.honkedPassingBonus) {
-            const relZ = this.trainS - this.oncomingWorldS;
-            if (relZ > -130 && relZ < 35) {
-                this.honkedPassingBonus = true;
-                this.totalScore += 50;
-                this.el.hudScore.textContent = this.totalScore.toLocaleString();
-                this.toast('📯 會車鳴笛禮儀 BONUS! +50 PTS', 'ok');
-            }
+    /* 車頭燈開關：左右雙燈照向前方 (地底隧道內最明顯) */
+    toggleHeadlights(forceOn) {
+        const on = (typeof forceOn === 'boolean') ? forceOn : !this.world.headlightsOn;
+        this.world.setHeadlights(on);
+        this.audio.playBeepTone(on ? 1500 : 900, 0.05, 'square', 0.05);
+
+        const btn = this.el.btnHeadlight;
+        if (on) {
+            btn.className = 'col-span-1 sm:col-span-2 mtr-lit-btn rounded-xl bg-gradient-to-b from-yellow-200 to-amber-500 text-slate-950 font-black py-1.5 sm:py-2.5 px-1.5 border-2 border-white flex flex-col items-center justify-center';
+            this.el.btnHeadlightSub.className = 'text-[9px] sm:text-[10px] text-slate-800 font-semibold';
+            this.el.btnHeadlightSub.textContent = '左右雙燈 ON (H)';
+        } else {
+            btn.className = 'col-span-1 sm:col-span-2 mtr-lit-btn rounded-xl bg-gradient-to-b from-sky-500 to-blue-700 text-white font-black py-1.5 sm:py-2.5 px-1.5 border-2 border-sky-300 flex flex-col items-center justify-center';
+            this.el.btnHeadlightSub.className = 'text-[9px] sm:text-[10px] text-sky-100 font-semibold';
+            this.el.btnHeadlightSub.textContent = '左右雙燈 OFF (H)';
         }
+        this.el.headlightGlow.style.opacity = on ? '1' : '0';
+        if (this.running) this.toast(on ? '💡 車頭燈：開啟' : '車頭燈：關閉', 'info');
     }
 
     triggerDoorChime() {
@@ -4750,7 +4880,40 @@ class DenshaGameManager {
         this.toast('📢 車廂廣播：「請緊握扶手 Please hold the handrail」', 'info');
     }
 
+    /* 乘客被幕門夾住：玩家按【開門】釋放乘客 */
+    resolveDoorTrap(forced = false) {
+        if (!this.doorTrap.active) return;
+        const t = this.doorTrap.t;
+        this.doorTrap.active = false;
+        this.chimeFlashing = false;
+        this.cctv.releaseTrap();
+        this.hideEventAlert();
+
+        let pts = 0, note = '';
+        if (forced || t > 7) { pts = -300; note = '乘客被夾受傷 -300'; }
+        else if (t > 4.5)    { pts = -100; note = '夾人處理過慢 -100'; }
+        else if (t > 2.0)    { pts = 0;    note = '夾人已處理'; }
+        else                 { pts = 80;   note = '夾人即時開門 +80'; }
+        this.eventPts += pts;
+        this.eventNotes.push(note);
+
+        this.audio.playAirWhoosh(0.45, 1900, 0.08);
+        this.audio.playBeepTone(660, 0.12, 'sine', 0.09);
+        this.toast(pts > 0 ? '✅ 反應神速！乘客已安全脫身 (+80)' : (pts < 0 ? `⚠️ ${note}` : '✅ 乘客已安全脫身'), pts < 0 ? 'err' : 'ok');
+
+        // 重新確認乘客已安全上車，再次關門前需短暫等待
+        this.boardingDone = false;
+        this.boardingActive = true;
+        this.boardingRatio = Math.max(0.5, 1 - 1.4 / Math.max(1.5, this.boardingDuration));
+        this.el.boardingBox.classList.remove('hidden');
+        this.el.boardingTitle.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-300 animate-ping"></span> 重新確認乘客安全 • 請稍候`;
+        this.el.boardingTip.textContent = '確認所有乘客已安全上車後，才可再次關門！';
+        this.el.ledMarquee.textContent = '請小心月台空隙 • 请小心月台的空隙 • Please mind the gap.';
+        this.refreshDoorUI();
+    }
+
     openDoors() {
+        if (this.running && this.doorTrap.active) { this.resolveDoorTrap(); return; }
         if (!this.running || this.doorsOpen || this.doorClosingBusy || this.legEvaluated || this.overrunState !== 'NORMAL') return;
         if (this.speedKmh > 0.15) {
             this.penalties.doorErr++;
@@ -4777,6 +4940,8 @@ class DenshaGameManager {
         this.boardingActive = true;
         this.boardingDone = false;
         this.boardingRatio = 0;
+        this.dwellEvents = this.legEvents;
+        this.trapRolled = false;
 
         this.audio.playAirWhoosh(0.45, 1900, 0.08);
         // 開門同步播放 "請小心月台空隙.mp3"
@@ -4784,7 +4949,7 @@ class DenshaGameManager {
         this.el.ledMarquee.textContent = '請小心月台空隙 • 请小心月台的空隙 • Please mind the gap.';
 
         // 左上方彈出「港鐵月台閉路電視監察器 (Platform CCTV 小電視)」！
-        this.cctv.openMonitor(this.toStation, this.world.skyMode);
+        this.cctv.openMonitor(this.toStation, this.world.skyMode, { crowd: this.legEvents.rush ? 1.6 : 1 });
 
         const absE = Math.abs(this.stopErr);
         const onTimeStr = Math.abs(this.timeDiff) <= 1.5 ? ' • 定刻到着!!' : '';
@@ -4801,20 +4966,50 @@ class DenshaGameManager {
             this.showCalloutStamp(`SAFE ${absE.toFixed(2)}m`, `月台有效範圍${onTimeStr}`, 'from-sky-500 to-blue-600');
         }
 
-        const paxEst = Math.round(this.toStation.busy * 190);
+        const rushNow = this.legEvents.rush;
+        const paxEst = Math.round(this.toStation.busy * 190 * (rushNow ? 1.6 : 1));
         this.el.boardingBox.classList.remove('hidden');
         this.el.boardingPaxTag.textContent = `${this.toStation.zh}站 (~${paxEst}人)`;
-        this.el.boardingTitle.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> 月台幕門已開啟 • 乘客先落後上中`;
+        this.el.boardingTitle.innerHTML = rushNow
+            ? `<span class="w-2 h-2 rounded-full bg-rose-400 animate-ping"></span> 🔥 繁忙時間 • 月台人流極多 • 乘客先落後上中`
+            : `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> 月台幕門已開啟 • 乘客先落後上中`;
+        if (rushNow) {
+            this.showEventAlert('🔥 繁忙時間！月台人流極多', '上落客需時，關門前請確認無人衝門');
+            setTimeout(() => { if (!this.doorTrap.active) this.hideEventAlert(); }, 3200);
+        }
         this.el.boardingTip.textContent = '請觀看左上 CCTV 小電視，關門前先按【🔊 嘟嘟嘟提示】獲 +100 安全獎分！';
 
         this.refreshDoorUI();
     }
 
+    /* 關門時有乘客衝門被幕門夾住 → 門停在半開、警報響起，玩家必須立即重新開門 */
+    startDoorTrap() {
+        this.doorTrap = { active: true, t: 0, beepT: 0 };
+        this.chimeFlashing = true;
+        this.boardingActive = false;
+        this.cctv.setTrap(true);
+        this.audio.playAirWhoosh(0.3, 1700, 0.07);
+        this.audio.playBeepTone(1180, 0.16, 'square', 0.1);
+        this.el.boardingBox.classList.add('hidden');
+        this.showEventAlert('⚠️ 乘客被幕門夾住!!', '請立即按【🟢 開門 OPEN】釋放乘客！');
+        this.showCalloutStamp('⚠️ 乘客被夾!!', 'PASSENGER CAUGHT • 立即開門', 'from-rose-600 via-red-700 to-rose-950');
+        this.el.ledMarquee.textContent = '⚠️ 有乘客被車門夾住，請立即重新開門 • Passenger caught in door. Re-open immediately!';
+        this.refreshDoorUI();
+    }
+
     closeDoors() {
-        if (!this.doorsOpen || this.doorClosingBusy) return;
+        if (!this.doorsOpen || this.doorClosingBusy || this.doorTrap.active) return;
         if (!this.boardingDone) {
             this.toast('乘客仍在上下車，請等待進度條與 CCTV 上客完成！', 'warn');
             return;
+        }
+        // 夾人事件 (每次停站最多發生一次)
+        if (this.dwellEvents && !this.trapRolled) {
+            this.trapRolled = true;
+            if (Math.random() < this.dwellEvents.trapChance) {
+                this.startDoorTrap();
+                return;
+            }
         }
         // 啟動 0.75 秒平滑關門動畫 + 同步播放 "請勿靠近車門廣播.mp3" + CCTV「✅ 車門及幕門鎖緊 LOCKED」畫面後彈出結算表！
         this.doorsOpen = false;
@@ -4839,7 +5034,8 @@ class DenshaGameManager {
             if (!this.doorClosingBusy) return;
             this.doorClosingBusy = false;
             this.cctv.closeMonitorAnimated(() => {
-                this.finishLegEvaluation();
+                if (this.startPhase) this.finishOriginDeparture();
+                else this.finishLegEvaluation();
             });
         }, 980);
     }
@@ -4852,15 +5048,19 @@ class DenshaGameManager {
             Math.abs(this.remDist) <= this.STOP_WINDOW_M &&
             !this.legEvaluated
         );
-        this.el.btnOpen.disabled = this.doorsOpen || !inStopWindow;
+        const trapOn = this.doorTrap && this.doorTrap.active;
+        this.el.btnOpen.disabled = trapOn ? false : (this.doorsOpen || !inStopWindow);
         this.el.btnOpen.classList.toggle('btn-ready-glow', !this.el.btnOpen.disabled);
 
-        this.el.btnClose.disabled = !this.doorsOpen || this.doorClosingBusy || !this.boardingDone;
+        this.el.btnClose.disabled = trapOn || !this.doorsOpen || this.doorClosingBusy || !this.boardingDone;
         this.el.btnClose.classList.toggle('btn-ready-glow', !this.el.btnClose.disabled);
 
         if (this.overrunState !== 'NORMAL') {
             this.el.interlockInd.className = 'font-bold text-rose-400 flex items-center gap-1.5 truncate';
             this.el.interlockInd.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span> ❌ OVERRUN 越位過站緊急停車`;
+        } else if (trapOn) {
+            this.el.interlockInd.className = 'font-bold text-rose-400 flex items-center gap-1.5 truncate';
+            this.el.interlockInd.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span> ⚠️ 乘客被夾！請立即按【開門】`;
         } else if (this.doorClosingBusy) {
             this.el.interlockInd.className = 'font-bold text-cyan-300 flex items-center gap-1.5 truncate';
             this.el.interlockInd.innerHTML = `<span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span> 車門及月台幕門關閉鎖緊中...`;
@@ -4922,7 +5122,7 @@ class DenshaGameManager {
             bonusPts -= 50;
             notes.push('未響提示音 -50');
         }
-        if (this.honkedPassingBonus) notes.push('會車鳴笛 +50');
+        if (this.honkedPassingBonus) notes.push('會車亮燈 +50');
         if (this.penalties.overspeedSec > 0.4) {
             const p = Math.round(this.penalties.overspeedSec * 30);
             bonusPts -= p;
@@ -4933,6 +5133,9 @@ class DenshaGameManager {
             bonusPts -= p;
             notes.push(`ATC緊軔 -${p}`);
         }
+
+        if (this.eventPts) bonusPts += this.eventPts;
+        this.eventNotes.forEach((n) => notes.push(n));
 
         const netPts = Math.max(0, stopPts + timePts + comfPts + bonusPts);
         this.totalScore += netPts;
@@ -5018,7 +5221,18 @@ class DenshaGameManager {
         }
 
         const targetDoorRatio = this.doorsOpen ? 1.0 : 0.0;
-        if (this.doorsOpen) {
+        if (this.doorTrap.active) {
+            // 夾人：車門半途卡住 (約 40% 開度)
+            this.doorAnimRatio += (0.4 - this.doorAnimRatio) * Math.min(1, dt * 9);
+            this.doorTrap.t += dt;
+            this.doorTrap.beepT += dt;
+            this.chimeFlashing = true;
+            if (this.doorTrap.beepT >= 0.5) {
+                this.doorTrap.beepT = 0;
+                this.audio.playBeepTone(1180, 0.14, 'square', 0.09);
+            }
+            if (this.doorTrap.t > 7) this.resolveDoorTrap(true);
+        } else if (this.doorsOpen) {
             this.doorAnimRatio += (1.0 - this.doorAnimRatio) * Math.min(1, dt * 6.5);
         } else if (this.doorClosingBusy) {
             // 按下關門後約 0.58 秒平滑合攏車門與玻璃幕門
@@ -5028,6 +5242,10 @@ class DenshaGameManager {
         }
 
         if (this.running && this.toStation) {
+            // 離站後 (月台已在車尾後方) 才把 3D 月台換成下一站，停車畫面全程連貫
+            if (this.platStopS !== this.targetStopS && this.trainS - this.platStopS > 40) {
+                this.anchorPlatform(this.toStation, this.targetStopS, this.legEvents.rush);
+            }
             if (!this.doorsOpen && !this.doorClosingBusy && !this.legEvaluated && this.overrunState === 'NORMAL') {
                 this.clockNowSec += dt;
             }
@@ -5120,6 +5338,9 @@ class DenshaGameManager {
                     this.approachAnnounced = true;
                     this.audio.playDingDong();
                     this.updateMarquee('approach');
+                    if (this.legEvents && this.legEvents.rush) {
+                        this.toast('🔥 繁忙時間！前方月台人流極多，上落客需時', 'warn');
+                    }
                 }
 
                 // 前往尾站荃灣站（上行）或尾站中環站（下行）尚餘 100m 時自動播放 "荃灣線尾站.mp3"
@@ -5138,6 +5359,15 @@ class DenshaGameManager {
                 this.oncomingActive = true;
                 this.oncomingWorldS = this.trainS + 380;
                 this.oncomingWhooshed = false;
+            }
+            if (this.oncomingActive && !this.honkedPassingBonus && this.world.headlightsOn) {
+                const relZ0 = this.trainS - this.oncomingWorldS;
+                if (relZ0 > -130 && relZ0 < 35) {
+                    this.honkedPassingBonus = true;
+                    this.totalScore += 50;
+                    this.el.hudScore.textContent = this.totalScore.toLocaleString();
+                    this.toast('💡 會車亮燈示意 BONUS! +50 PTS', 'ok');
+                }
             }
             if (this.oncomingActive) {
                 this.oncomingWorldS -= 18.5 * dt; // 對向 M-Train 以 ~66km/h 迎面駛來
@@ -5175,11 +5405,13 @@ class DenshaGameManager {
         });
 
         // 渲染 Three.js 3D 世界
-        const activeSt = this.toStation || this.routeGraph.stations[11];
+        const activeSt = this.platStation || this.toStation || this.routeGraph.stations[11];
         this.world.renderFrame({
             trainS: this.trainS,
             activeStation: activeSt,
-            activeStationStopS: this.targetStopS,
+            activeStationStopS: this.platStopS,
+            targetStopS: this.targetStopS,
+            crowdMul: this.platCrowdMul,
             doorAnimRatio: this.doorAnimRatio,
             doorChimeFlashing: this.chimeFlashing,
             boardingRatio: this.boardingRatio,
